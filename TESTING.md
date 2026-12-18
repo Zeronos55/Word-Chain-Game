@@ -1,0 +1,69 @@
+# Testing
+
+Run everything with:
+
+```bash
+cd backend && pytest -q        # 31 tests, about 7 seconds, no network or API key needed
+```
+
+Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
+check the real SDK request without calling the API.
+
+## Scoring (`tests/test_scoring.py`)
+
+| Case | Expected |
+| --- | --- |
+| REMARKABLE, creative, 3rd creative in a row | 10 + 5 = 15, ×2 = 30, +5 length = **35** |
+| CAT, common | 10, no length bonus |
+| Creative, only 2nd in a row | 15 + length, no cascade |
+| 6th creative in a row | Cascade still applies |
+| 12-letter creative cascade word | (15 × 2) + 7: length bonus is not doubled |
+| Common word after a 4-word streak | Streak resets to 0, no cascade |
+| 5 vs 6 letters | 0 vs +1 length bonus |
+
+## Word rules (`tests/test_words.py`)
+
+| Case | Expected |
+| --- | --- |
+| Wrong first letter, repeated, not a word, non-letters, empty | Each rejected with a clear reason |
+| AI words on every difficulty, for 19 starting letters | Right length, right letter, in dictionary |
+| 200 Hard-mode AI words | None ends in S |
+| Hard mode AI word ELEPHANTS | Rejected; ELEPHANT accepted |
+| Offensive words | Never offered by the AI picker |
+
+## Full games through the API (`tests/test_game.py`)
+
+| Scenario | Expected |
+| --- | --- |
+| Start a game | `ChainSession` has all 9 required fields, round 1, AI opening word in `used_words` |
+| Full 10-round game on Easy, Medium and Hard | Outcome `win`; 10 AI words (opening + 9 replies, none after round 10); AI lengths match the difficulty; Hard words never end in S; stats show the win |
+| Invalid word | Game ends as `loss`; a further turn returns 409 |
+| Repeated word (AI opens AREA, player plays AREA) | Rejected as already used; `loss` |
+| Mixed case and spaces ("  Apple ") | Accepted as `apple` |
+| 4 creative words in a row | Streak 1, 2, 3, 4; cascade on the 3rd and 4th only |
+| Hard mode AI proposes ELEPHANTS, TELESCOPES | Both rejected; a compliant word is played |
+| AI cannot find any word | Player wins, with the reason shown |
+| Quit | Status `forfeit`; stats count the game, no win, streak 0 |
+| Server restart (new app on the same DB) | Stats and an in-progress game are still there |
+| Leaderboard | Ordered by best score, ranked from 1 |
+| Errors | 404 unknown game or player; 422 bad difficulty or empty username |
+
+## Claude brain (`tests/test_claude_brain.py`)
+
+| Case | Expected |
+| --- | --- |
+| Creativity judgment | Request uses `claude-opus-5-5`, JSON schema output and refusal fallbacks; verdict parsed |
+| Hard mode retry | First answer ending in S is rejected and the reason is sent back; second answer accepted |
+
+## Manual and UI checks
+
+`screenshots/` was produced by a headless browser script playing real games against the running app:
+
+| Screenshot | Shows |
+| --- | --- |
+| `start-screen.png` | Name, difficulty picker, scoring help |
+| `easy-mid-game-cascade.png` | Live round counter, score and creative streak about to hit ×2 |
+| `game-easy.png`, `game-medium.png`, `game-hard.png` | One full 10-round game per difficulty, cascade bubbles, win summary |
+| `game-loss-invalid-word.png` | Invalid word ends the game with the reason |
+| `stats.png` | Player stats, wins by difficulty, recent games |
+| `leaderboard.png` | Top players by best score |
