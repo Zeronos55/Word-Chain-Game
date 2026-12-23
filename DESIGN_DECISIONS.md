@@ -58,13 +58,33 @@ The LLM is never trusted with a rule that code can check.
 - **Creativity** is the one judgment the brief gives the AI. It depends only on how
   uncommon the word is; length has its own bonus in step 4. Claude is given the word's `wordfreq` frequency as
   evidence, then returns a JSON verdict and a short reason shown in the chat. Offline, or if a Claude call fails,
-  a word is creative when its Zipf frequency is below 4.3 (used less than about 20 times per million words). The
-  cutoff is one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by both judges. It is set so that the brief's
+  the trained judge (next section) decides. If its files are missing too, a word is creative when its Zipf frequency is below 4.3 (used less than about 20 times per million words). The
+  cutoff is one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by the Claude prompt and this last-resort rule. It is set so that the brief's
   example word REMARKABLE (4.29) counts as creative. The trade-off is that familiar words such as SALAD and
   PASSPORT count too; at 3.0 only rare words like ZEPHYR would.
 - **AI words** are proposed by the brain and then checked in code for dictionary, length, first letter,
   uniqueness and, on Hard, that it does not end in S. A rejected word is retried with the reason fed back, up
   to 5 times, then the dictionary picker supplies a compliant word. The AI also never plays slurs or profanity.
+
+### The trained creativity judge
+
+`app/judge.py` is a logistic regression trained by `train_judge.py`, in plain NumPy. It uses 28 clues per word: how
+often the word is used, how often its root is used (so TABLES is treated like TABLE), whether its meaning is on
+file, and 25 numbers describing its meaning, reduced from public GloVe word vectors. Length is not a clue, because the
+brief scores it separately.
+
+- **Labels:** 600 dictionary words were sampled across all frequency levels, two unsuitable ones were dropped, and
+  REMARKABLE was added from the brief. Claude labelled the 598 sampled words "creative" or "everyday" without seeing
+  their frequencies, in two passes: the second loosened the bar to match REMARKABLE. No person has reviewed them.
+- **REMARKABLE** counts as 10 words in training, because the brief makes it a rule. With normal weight the judge
+  narrowly called it everyday.
+- **Result:** on 150 words kept out of training, the judge agrees with the labels on 129 (86%). The 4.3 frequency rule
+  agrees on 115 (77%), and the cutoff that best fits the training labels (3.9) agrees on 118 (79%). This measures agreement with Claude's labels, not an objective truth.
+- **Why not frequency alone:** SALAD and REMARKABLE are almost equally frequent, so no cutoff separates them well. The
+  meaning clues let the judge call SALAD everyday and REMARKABLE creative.
+- **Known limits:** it is stricter than the 4.3 rule, it is unsure about borderline words, and longer words are still
+  called creative more often than short ones of similar frequency, even though it never sees length. The labels lean the same way.
+- **Shipped model:** retrained on all 599 words after the test.
 
 ### Difficulty
 
