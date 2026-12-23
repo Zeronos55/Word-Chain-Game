@@ -1,9 +1,13 @@
 """End-to-end game scenarios through the API with a scripted AI brain."""
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
 from app import words
 from app.main import create_app
+from app.session import new_session
+from app.storage import Store
 
 
 class ScriptedBrain:
@@ -204,3 +208,40 @@ def test_api_prefix_mirror(make_client):
     c = make_client()
     r = c.post("/api/game/start", json={"username": "dan", "difficulty": "medium"})
     assert r.status_code == 201
+
+
+def test_second_move_during_a_turn_is_refused(make_client):
+    class SlowBrain(ScriptedBrain):
+        judging, release = threading.Event(), threading.Event()
+
+        def judge(self, word):
+            self.judging.set()
+            assert self.release.wait(10)
+            return super().judge(word)
+
+    brain = SlowBrain(bad_first=["area"])
+    c = make_client(brain)
+    s = start(c)
+    url = f"/game/{s['game_id']}"
+    first = []
+    t = threading.Thread(target=lambda: first.append(c.post(f"{url}/turn", json={"word": "apple"})))
+    t.start()
+    try:
+        assert brain.judging.wait(10)
+        assert c.post(f"{url}/turn", json={"word": "arrow"}).status_code == 409
+        assert c.post(f"{url}/quit").status_code == 409
+    finally:
+        brain.release.set()
+        t.join()
+    assert first[0].json()["turn"]["valid"]
+    s = c.get(f"{url}/state").json()["session"]
+    assert s["game_status"] == "active" and s["current_round"] == 2
+    assert c.post(f"{url}/quit").status_code == 200  # the game is free again
+
+
+def test_average_score_does_not_drift(tmp_path):
+    store = Store(str(tmp_path / "avg.db"))
+    scores = [101, 100, 100] * 40
+    for i, score in enumerate(scores):
+        store.record_game({**new_session(f"g{i}", "dee", "easy"), "total_score": score, "outcome": "win"})
+    assert store.stats("dee")["average_score"] == round(sum(scores) / len(scores), 2)

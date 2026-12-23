@@ -3,7 +3,7 @@
 Run everything with:
 
 ```bash
-cd backend && pytest -q        # 86 tests, about 15 seconds, no network or API key needed
+cd backend && pytest -q        # 88 tests, about 15 seconds, no network or API key needed
 ```
 
 Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
@@ -68,6 +68,8 @@ check the real SDK request without calling the API.
 | AI cannot find any word | Player wins, with the reason shown |
 | Quit | Status `forfeit`; stats count the game, no win, streak 0 |
 | Server restart (new app on the same DB) | Stats and an in-progress game are still there |
+| Second move or quit sent while a turn is being processed | Refused with 409; the round counts once |
+| Average score over 120 games | Equals the true average, no rounding drift |
 | Leaderboard | Ordered by best score, ranked from 1 |
 | Errors | 404 unknown game or player; 422 bad difficulty or empty username |
 
