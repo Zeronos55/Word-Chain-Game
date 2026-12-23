@@ -32,6 +32,17 @@ def test_judge_sends_structured_request():
     assert "server-side-fallback-2026-07-01" in headers["anthropic-beta"]
 
 
+def test_judge_gets_word_frequency_as_evidence():
+    seen = []
+    brain = ClaudeBrain(fake_client(['{"creative": true, "reason": "uncommon"}'] * 2, seen))
+    brain.judge("remarkable")
+    brain.judge("zyzzyvas")
+    known, unknown = (body["messages"][0]["content"] for _, body in seen)
+    assert "about 19.5 times per million" in known and "less than 20 times per million" in known
+    assert "Ignore its length" in known
+    assert "too rarely to measure" in unknown
+
+
 def test_hard_mode_rejects_s_then_accepts():
     seen = []
     brain = ClaudeBrain(fake_client(['{"word": "Elephants"}', '{"word": "elephant"}'], seen))

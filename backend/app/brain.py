@@ -71,9 +71,14 @@ class ClaudeBrain:
         return json.loads(text)
 
     def judge(self, word: str) -> tuple[bool, str]:
+        z = words.zipf(word)
+        frequency = f"about {words.per_million(z):.3g} times per million words" if z else "too rarely to measure"
         data = self._ask_json(
             f"In a word chain game, a player played the English word '{word}'. "
             "Is it uncommon or rare (creative) rather than an everyday word? "
+            f"Evidence: it appears {frequency} of English text. As a guide, words used less than "
+            f"{words.per_million(words.CREATIVE_ZIPF):.3g} times per million are uncommon, but the decision is yours. "
+            "Judge only how uncommon the word is. Ignore its length, which is scored separately. "
             "Give a verdict and one short reason (under 12 words).",
             {
                 "type": "object",
