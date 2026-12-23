@@ -38,6 +38,19 @@ def is_blocked(word: str) -> bool:
     return word in BLOCKED_WORDS or word.startswith(BLOCKED_PREFIXES)
 
 
+# (ending, what to put back) for endings a player can add to a root: -S and -ED in their spellings
+ROOT_ENDINGS = [("ies", ("y",)), ("ves", ("f", "fe")), ("es", ("",)), ("s", ("",)),
+                ("ied", ("y",)), ("ed", ("", "e"))]
+MAX_ROOT_GAP = 1.0  # Zipf: a root may be up to 10 times rarer than the word, which keeps SPECIES and "specie" apart
+# One-syllable stems that double their last letter before -ED: rob, stop, plan
+SHORT_STEM_RE = re.compile(r"^[^aeiou]*[aeiou][^aeiouwxy]$")
+# Words that only look like a root plus an ending, or whose meaning has nothing to do with it
+NOT_ENDINGS = frozenset({
+    "crooked", "dogged", "incensed", "jaded", "jagged", "learned", "moped", "mores", "naked", "news", "ragged",
+    "rugged", "sacred", "shed", "sped", "theses", "wicked", "worsted", "wretched",
+})
+
+
 @lru_cache(maxsize=1)
 def dictionary() -> frozenset[str]:
     return frozenset(w.strip() for w in DATA.read_text().splitlines() if w.strip())
@@ -53,6 +66,32 @@ def is_word(word: str) -> bool:
 
 def zipf(word: str) -> float:
     return zipf_frequency(word, "en")
+
+
+def possible_roots(word: str, endings) -> list[str]:
+    """Dictionary words that `word` could be built from by adding one of the endings."""
+    if word in NOT_ENDINGS or word.endswith(("ss", "eed")):
+        return []
+    found = []
+    for ending, replacements in endings:
+        if not word.endswith(ending):
+            continue
+        stem = word[: -len(ending)]
+        if ending == "es" and not stem.endswith(("s", "x", "z", "ch", "sh", "o")):
+            continue  # BOXES comes from box, but RUNES comes from rune, not run
+        if ending[0] == "e" and SHORT_STEM_RE.match(stem) and stem + "e" in dictionary():
+            replacements = ("e",)  # ROBED comes from robe; rob would double its B
+        found += [stem + r for r in replacements if len(stem + r) > 2]
+        doubled = len(stem) > 3 and stem[-1] == stem[-2] and stem not in dictionary()
+        if doubled and ending in ("es", "ed", "ing", "er", "est"):
+            found.append(stem[:-1])  # STOPPED comes from stop
+    return [r for r in found if r in dictionary()]
+
+
+def strip_endings(word: str, endings=ROOT_ENDINGS) -> str:
+    """The root of a word with -S or -ED added: TABLES -> table, ABANDONED -> abandon, GLASS -> glass."""
+    roots = [r for r in possible_roots(word, endings) if zipf(r) > zipf(word) - MAX_ROOT_GAP]
+    return strip_endings(max(roots, key=zipf), endings) if roots else word
 
 
 def per_million(zipf_score: float) -> float:

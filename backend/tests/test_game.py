@@ -142,7 +142,7 @@ def test_cascade_through_api(make_client):
     streaks = []
     for _ in range(4):
         w = player_word(s["last_letter"], s["used_words"])
-        brain.creative.add(w)
+        brain.creative.add(words.strip_endings(w))  # the judge sees the root
         data = c.post(f"/game/{s['game_id']}/turn", json={"word": w}).json()
         s = data["session"]
         streaks.append((s["cascade_streak"], data["turn"]["score"]["cascade_applied"]))

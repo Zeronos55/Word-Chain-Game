@@ -21,39 +21,19 @@ LABELS = DATA / "creativity_labels.csv"
 MODEL = DATA / "creativity_model.json"
 VECTORS = DATA / "word_vectors.npz"
 
-# (ending, what to put back) used to find the root of a word
-FORMS = [("ies", ("y",)), ("es", ("", "e")), ("s", ("",)), ("ied", ("y",)), ("ed", ("", "e")), ("ing", ("", "e"))]
-RELATED = FORMS + [("ier", ("y",)), ("er", ("", "e")), ("est", ("", "e")), ("ily", ("y",)), ("ly", ("", "e"))]
-MAX_GAP = 1.0  # Zipf: a root may be up to 10 times rarer than the word
-
-
-def _roots(word: str, endings) -> list[str]:
-    found = []
-    for ending, replacements in endings:
-        stem = word[: -len(ending)]
-        if not word.endswith(ending) or len(stem) < 3:  # "shed" is not a form of "she"
-            continue
-        found += [stem + r for r in replacements]
-        if len(stem) > 3 and stem[-1] == stem[-2]:
-            found.append(stem[:-1])  # running -> run
-    return [r for r in found if r in words.dictionary()]
+# Endings used to find the more common relatives of a word, on top of words.ROOT_ENDINGS
+RELATED = words.ROOT_ENDINGS + [("ing", ("", "e")), ("ier", ("y",)), ("er", ("", "e")), ("est", ("", "e")),
+                                ("ily", ("y",)), ("ly", ("", "e"))]
 
 
 def base_form(word: str) -> str:
-    """TABLES -> table, WALKED -> walk, ABANDONED -> abandon.
-
-    The root must be about as common as the word, or commoner. That keeps lookalikes such as MORNING and
-    "morn" apart.
-    """
-    if word.endswith("ss"):  # PRINCESS is not a form of "princes"
-        return word
-    roots = [r for r in _roots(word, FORMS) if words.zipf(r) > words.zipf(word) - MAX_GAP]
-    return base_form(max(roots, key=words.zipf)) if roots else word
+    """TABLES -> table, ABANDONED -> abandon, WALKING -> walk."""
+    return words.strip_endings(word, words.ROOT_ENDINGS + [("ing", ("", "e"))])
 
 
 def family_zipf(word: str) -> float:
     """Frequency of the most common close relative, so QUICKLY gets some credit for QUICK."""
-    return max(words.zipf(w) for w in [word, *_roots(word, RELATED)])
+    return max(words.zipf(w) for w in [word, *words.possible_roots(word, RELATED)])
 
 
 @lru_cache(maxsize=1)

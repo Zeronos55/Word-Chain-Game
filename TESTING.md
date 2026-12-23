@@ -3,7 +3,7 @@
 Run everything with:
 
 ```bash
-cd backend && pytest -q        # 63 tests, about 15 seconds, no network or API key needed
+cd backend && pytest -q        # 86 tests, about 15 seconds, no network or API key needed
 ```
 
 Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
@@ -43,6 +43,16 @@ check the real SDK request without calling the API.
 | Labels edited but not retrained | Test fails as a reminder |
 | Bad label in the CSV | Clear error |
 | Claude fails, then the judge fails | Falls back to the judge, then to word frequency |
+
+## Added endings (`tests/test_endings.py`)
+
+| Case | Expected |
+| --- | --- |
+| TABLES, STUDIES, STOPPED, WOLVES | Judged as TABLE, STUDY, STOP, WOLF |
+| GLASS, SACRED, SPECIES, NEWS | Judged as themselves |
+| Claude active | Only ever asked about the root |
+| Sample of every -S and -ED word in the dictionary, trained judge and frequency backup | Same verdict as the root |
+| TABLES length bonus | Still +1, as in the brief |
 
 ## Full games through the API (`tests/test_game.py`)
 

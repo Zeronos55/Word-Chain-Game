@@ -126,6 +126,16 @@ def make_brain() -> Brain:
 
 
 def judge_word(brain: Brain, word: str) -> tuple[bool, str]:
+    """Creative or not, whichever judge is active.
+
+    An added -S or -ED never earns the bonus: the judge only ever sees the root, so TABLES is judged as TABLE.
+    """
+    root = words.strip_endings(word)
+    creative, reason = _judge_root(brain, root)
+    return creative, reason if root == word else f"Judged as {root.upper()}: {reason}"
+
+
+def _judge_root(brain: Brain, word: str) -> tuple[bool, str]:
     try:
         return brain.judge(word)
     except Exception as exc:

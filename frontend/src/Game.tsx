@@ -303,7 +303,7 @@ function ScoringHelp() {
       <summary>How scoring works</summary>
       <ol>
         <li>+10 for any valid word</li>
-        <li>+5 if the AI judges it uncommon (creative)</li>
+        <li>+5 if the AI judges it uncommon (creative). Adding -S or -ED doesn't help: the root word is judged</li>
         <li>×2 on steps 1 and 2 once you play 3+ creative words in a row</li>
         <li>+1 for each letter beyond 5, added after the ×2</li>
       </ol>
