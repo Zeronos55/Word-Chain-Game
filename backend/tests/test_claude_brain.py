@@ -34,12 +34,12 @@ def test_judge_sends_structured_request():
 
 def test_judge_gets_word_frequency_as_evidence():
     seen = []
-    brain = ClaudeBrain(fake_client(['{"creative": false, "reason": "common"}'] * 2, seen))
+    brain = ClaudeBrain(fake_client(['{"creative": true, "reason": "uncommon"}'] * 2, seen))
     brain.judge("remarkable")
     brain.judge("zyzzyvas")
-    common, unknown = (body["messages"][0]["content"] for _, body in seen)
-    assert "about 19.5 times per million" in common and "less than 1 times per million" in common
-    assert "Ignore its length" in common
+    known, unknown = (body["messages"][0]["content"] for _, body in seen)
+    assert "about 19.5 times per million" in known and "less than 20 times per million" in known
+    assert "Ignore its length" in known
     assert "too rarely to measure" in unknown
 
 

@@ -58,9 +58,10 @@ The LLM is never trusted with a rule that code can check.
 - **Creativity** is the one judgment the brief gives the AI. It depends only on how
   uncommon the word is; length has its own bonus in step 4. Claude is given the word's `wordfreq` frequency as
   evidence, then returns a JSON verdict and a short reason shown in the chat. Offline, or if a Claude call fails,
-  a word is creative when its Zipf frequency is below 3.0 (used less than once per million words). The cutoff is
-  one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by both judges. At 3.0 the brief's example word
-  REMARKABLE (4.29) is not creative offline; including it would also let in SALAD, SHELF and PASSPORT.
+  a word is creative when its Zipf frequency is below 4.3 (used less than about 20 times per million words). The
+  cutoff is one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by both judges. It is set so that the brief's
+  example word REMARKABLE (4.29) counts as creative. The trade-off is that familiar words such as SALAD and
+  PASSPORT count too; at 3.0 only rare words like ZEPHYR would.
 - **AI words** are proposed by the brain and then checked in code for dictionary, length, first letter,
   uniqueness and, on Hard, that it does not end in S. A rejected word is retried with the reason fed back, up
   to 5 times, then the dictionary picker supplies a compliant word. The AI also never plays slurs or profanity.

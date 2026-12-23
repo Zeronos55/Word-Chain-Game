@@ -3,7 +3,7 @@
 Run everything with:
 
 ```bash
-cd backend && pytest -q        # 39 tests, about 9 seconds, no network or API key needed
+cd backend && pytest -q        # 40 tests, about 9 seconds, no network or API key needed
 ```
 
 Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
@@ -29,7 +29,7 @@ check the real SDK request without calling the API.
 | AI words on every difficulty, for 19 starting letters | Right length, right letter, in dictionary |
 | 200 Hard-mode AI words | None ends in S |
 | Hard mode AI word ELEPHANTS | Rejected; ELEPHANT accepted |
-| Creativity offline (ZEPHYR, HOMEOSTASIS vs TABLE, ENTERTAINMENT) | Decided by rarity only, never length |
+| Creativity offline (ZEPHYR, REMARKABLE vs TABLE, ENTERTAINMENT) | Decided by rarity only, never length |
 | Offensive words | Never offered by the AI picker |
 
 ## Full games through the API (`tests/test_game.py`)

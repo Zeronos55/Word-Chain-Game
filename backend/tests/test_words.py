@@ -40,8 +40,9 @@ def test_ai_check_rejects_s_on_hard_only():
 
 @pytest.mark.parametrize("word,creative", [
     ("zephyr", True), ("homeostasis", True), ("quixotic", True),
-    ("table", False), ("elephant", False),
-    ("entertainment", False), ("responsibilities", False),  # long but common: length is scored separately
+    ("remarkable", True),  # the brief's own example
+    ("table", False), ("house", False),
+    ("entertainment", False), ("international", False),  # long but common: length is scored separately
 ])
 def test_offline_creativity_is_rarity_only(word, creative):
     assert words.offline_is_creative(word)[0] is creative

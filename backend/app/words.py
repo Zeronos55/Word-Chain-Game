@@ -18,9 +18,10 @@ DIFFICULTY_RULES = {
     "hard": {"min": 8, "max": 12, "zipf_min": 1.5, "zipf_max": 3.4},
 }
 
-# The creativity cutoff: words rarer than this count as creative. 3.0 is once per million words.
+# The creativity cutoff: words rarer than this count as creative. 4.3 is about 20 uses per
+# million words, chosen so that the brief's example of a creative word, REMARKABLE (4.29), counts.
 # The offline judge applies it directly; the AI judge is given it as a guide.
-CREATIVE_ZIPF = 3.0
+CREATIVE_ZIPF = 4.3
 
 # Words the AI never plays, even if they are in the dictionary: slurs, profanity,
 # and words that read as slurs. Matched as prefixes so inflections are covered too.
