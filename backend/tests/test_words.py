@@ -38,6 +38,15 @@ def test_ai_check_rejects_s_on_hard_only():
     assert words.check_ai_word("elephant", "hard", "e", []) is None
 
 
+@pytest.mark.parametrize("word,creative", [
+    ("zephyr", True), ("homeostasis", True), ("quixotic", True),
+    ("table", False), ("elephant", False),
+    ("entertainment", False), ("responsibilities", False),  # long but common: length is scored separately
+])
+def test_offline_creativity_is_rarity_only(word, creative):
+    assert words.offline_is_creative(word)[0] is creative
+
+
 def test_ai_never_plays_blocked_words():
     assert words.check_ai_word("niggardly", "hard", "n", []) is not None
     for d in ("easy", "medium", "hard"):

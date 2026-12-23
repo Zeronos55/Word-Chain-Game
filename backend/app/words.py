@@ -17,6 +17,9 @@ DIFFICULTY_RULES = {
     "medium": {"min": 6, "max": 8, "zipf_min": 3.0, "zipf_max": 4.6},
     "hard": {"min": 8, "max": 12, "zipf_min": 1.5, "zipf_max": 3.4},
 }
+
+# The creativity cutoff: words rarer than this count as creative. 3.0 is once per million words.
+# The offline judge applies it directly; the AI judge is given it as a guide.
 CREATIVE_ZIPF = 3.0
 
 # Words the AI never plays, even if they are in the dictionary: slurs, profanity,
@@ -31,7 +34,7 @@ BLOCKED_WORDS = frozenset({"cock", "cocks", "dick", "dicks", "arse", "arses", "r
 
 
 def is_blocked(word: str) -> bool:
-    return word in BLOCKED_WORDS or word.startswith(BLOCKED_PREFIXES)  # offline judge: rarer than this counts as creative
+    return word in BLOCKED_WORDS or word.startswith(BLOCKED_PREFIXES)
 
 
 @lru_cache(maxsize=1)
@@ -49,6 +52,11 @@ def is_word(word: str) -> bool:
 
 def zipf(word: str) -> float:
     return zipf_frequency(word, "en")
+
+
+def per_million(zipf_score: float) -> float:
+    """Zipf score as uses per million words of English."""
+    return 10 ** (zipf_score - 3)
 
 
 def check_player_word(word: str, last_letter: str, used: list[str]) -> str | None:
