@@ -89,7 +89,7 @@ The same routes are also served under `/api/...` for the browser app. Interactiv
 cd backend && pytest -q
 ```
 
-86 tests cover the trained judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
+88 tests cover the trained judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
 persistence across a restart and the API. See [TESTING.md](TESTING.md).
 
 ## Project layout

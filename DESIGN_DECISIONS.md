@@ -130,14 +130,15 @@ SQLite via the standard library, in one file (`WORDCHAIN_DB`). Three tables:
 - `sessions` (game_id, ChainSession JSON) for games in progress
 
 The game row and the stats update are written in one transaction, and recording is idempotent per `game_id`,
-so stats cannot drift from the games table or double-count a game.
+so stats cannot drift from the games table or double-count a game. The average is recalculated from the games table.
 
 ## API
 
 The brief's routes are served exactly as listed and mirrored under `/api` for the browser app, which lets one
 process serve both the API and the built frontend. Every game route returns `{"session": ChainSession,
 "turn": ...}`. An invalid word is a normal game event (HTTP 200, `valid: false`); HTTP errors are reserved for
-real errors: 404 unknown game or player, 409 a turn on a finished game, 422 a malformed body.
+real errors: 404 unknown game or player, 409 a turn on a finished game or while
+the previous move is still being processed, 422 a malformed body.
 
 ## Assumptions to confirm
 

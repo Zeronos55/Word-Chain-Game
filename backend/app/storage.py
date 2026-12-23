@@ -42,7 +42,7 @@ def rounds_completed(s: ChainSession) -> int:
 class Store:
     def __init__(self, path: str) -> None:
         self.path = path
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # every query takes it: the connection is shared between request threads
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
@@ -58,7 +58,8 @@ class Store:
             )
 
     def load_session(self, game_id: str) -> ChainSession | None:
-        row = self.db.execute("SELECT data FROM sessions WHERE game_id=?", (game_id,)).fetchone()
+        with self._lock:
+            row = self.db.execute("SELECT data FROM sessions WHERE game_id=?", (game_id,)).fetchone()
         return json.loads(row["data"]) if row else None
 
     # ---- finished games ----
@@ -81,7 +82,9 @@ class Store:
                 stats = dict(row)
                 stats["wins_by_difficulty"] = json.loads(row["wins_by_difficulty"])
             n = stats["total_games"] + 1
-            stats["average_score"] = round((stats["average_score"] * stats["total_games"] + s["total_score"]) / n, 2)
+            # from the games table, not the previous average, so rounding errors never add up
+            stats["average_score"] = self.db.execute(
+                "SELECT ROUND(AVG(final_score), 2) FROM games WHERE username=?", (s["username"],)).fetchone()[0]
             stats["total_games"] = n
             stats["best_score"] = max(stats["best_score"], s["total_score"])
             if outcome == "win":
@@ -101,20 +104,22 @@ class Store:
         return True
 
     def stats(self, username: str) -> dict | None:
-        row = self.db.execute("SELECT * FROM player_stats WHERE username=?", (username,)).fetchone()
-        if not row:
-            return None
-        out = dict(row)
-        out["wins_by_difficulty"] = json.loads(out["wins_by_difficulty"])
-        out["recent_games"] = [dict(r) for r in self.db.execute(
-            "SELECT game_id, difficulty, final_score, rounds_completed, outcome, timestamp FROM games "
-            "WHERE username=? ORDER BY timestamp DESC LIMIT 10", (username,))]
+        with self._lock:
+            row = self.db.execute("SELECT * FROM player_stats WHERE username=?", (username,)).fetchone()
+            if not row:
+                return None
+            out = dict(row)
+            out["wins_by_difficulty"] = json.loads(out["wins_by_difficulty"])
+            out["recent_games"] = [dict(r) for r in self.db.execute(
+                "SELECT game_id, difficulty, final_score, rounds_completed, outcome, timestamp FROM games "
+                "WHERE username=? ORDER BY timestamp DESC LIMIT 10", (username,))]
         return out
 
     def leaderboard(self, limit: int = 10) -> list[dict]:
-        rows = self.db.execute(
-            "SELECT username, best_score, total_games, total_wins, average_score FROM player_stats "
-            "ORDER BY best_score DESC, total_wins DESC, username ASC LIMIT ?", (limit,))
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT username, best_score, total_games, total_wins, average_score FROM player_stats "
+                "ORDER BY best_score DESC, total_wins DESC, username ASC LIMIT ?", (limit,)).fetchall()
         return [{"rank": i + 1, **dict(r)} for i, r in enumerate(rows)]
 
 

@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -61,6 +63,22 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
             raise HTTPException(404, f"Game {game_id} not found")
         return s
 
+    playing: set[str] = set()  # games with a turn or quit in progress
+    playing_lock = threading.Lock()
+
+    @contextmanager
+    def one_at_a_time(game_id: str):
+        """Refuse a second move on a game while the first is still being processed, so no round counts twice."""
+        with playing_lock:
+            if game_id in playing:
+                raise HTTPException(409, "The previous move is still being processed")
+            playing.add(game_id)
+        try:
+            yield
+        finally:
+            with playing_lock:
+                playing.discard(game_id)
+
     api = APIRouter()
 
     @api.get("/health")
@@ -76,13 +94,14 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
 
     @api.post("/game/{game_id}/turn", response_model=GameResponse)
     def turn(game_id: str, req: TurnRequest):
-        s = get_session(game_id)
-        if s["game_status"] != "active":
-            raise HTTPException(409, "This game is already over")
-        s = turn_graph.invoke({**s, "pending_word": req.word, "last_turn": None})
-        s["pending_word"] = None
-        store.save_session(s)
-        return {"session": public(s), "turn": s.get("last_turn")}
+        with one_at_a_time(game_id):
+            s = get_session(game_id)
+            if s["game_status"] != "active":
+                raise HTTPException(409, "This game is already over")
+            s = turn_graph.invoke({**s, "pending_word": req.word, "last_turn": None})
+            s["pending_word"] = None
+            store.save_session(s)
+            return {"session": public(s), "turn": s.get("last_turn")}
 
     @api.get("/game/{game_id}/state", response_model=GameResponse)
     def state(game_id: str):
@@ -90,13 +109,14 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
 
     @api.post("/game/{game_id}/quit", response_model=GameResponse)
     def quit_game(game_id: str):
-        s = get_session(game_id)
-        if s["game_status"] != "active":
-            raise HTTPException(409, "This game is already over")
-        s = {**s, "game_status": "forfeit", "outcome": "forfeit", "end_reason": "Player quit."}
-        store.record_game(s)
-        store.save_session(s)
-        return {"session": public(s)}
+        with one_at_a_time(game_id):
+            s = get_session(game_id)
+            if s["game_status"] != "active":
+                raise HTTPException(409, "This game is already over")
+            s = {**s, "game_status": "forfeit", "outcome": "forfeit", "end_reason": "Player quit."}
+            store.record_game(s)
+            store.save_session(s)
+            return {"session": public(s)}
 
     @api.get("/stats/{username}")
     def stats(username: str):
