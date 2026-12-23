@@ -29,15 +29,28 @@ def test_word_with_no_meaning_on_file_still_gets_a_verdict():
 
 def test_judge_beats_frequency_rule_on_unseen_words():
     rows = train_judge.load_labels()
-    result = train_judge.evaluate(rows, *train_judge.as_arrays(rows))
+    _, result = train_judge.evaluate(rows, *train_judge.as_arrays(rows))
     assert result["test_words"] >= 100
     assert result["judge_correct"] > result["frequency_rule_correct"]
 
 
 def test_saved_model_matches_the_labels():
     """Fails if the labels were edited without running train_judge.py again."""
-    fresh = train_judge.train(*train_judge.as_arrays(train_judge.load_labels()))
+    rows = train_judge.load_labels()
+    fresh, _ = train_judge.evaluate(rows, *train_judge.as_arrays(rows))
     assert np.allclose(fresh["weights"], judge.load_model()["weights"], atol=1e-6)
+
+
+@pytest.mark.parametrize("family", [
+    ("table", "tables"), ("snail", "snails"), ("walk", "walks", "walked", "walking"), ("study", "studies", "studied"),
+    ("abandon", "abandoned", "abandoning"), ("run", "running"), ("navigate", "navigated", "navigating"),
+])
+def test_forms_of_one_word_get_the_same_verdict(family):
+    assert len({judge.judge(w) for w in family}) == 1
+
+
+def test_lookalikes_are_not_treated_as_forms():
+    assert [judge.base_form(w) for w in ("shed", "king", "glass")] == ["shed", "king", "glass"]
 
 
 def test_bad_label_is_reported(tmp_path, monkeypatch):

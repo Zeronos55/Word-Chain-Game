@@ -2,10 +2,8 @@
 
     python train_judge.py
 
-1. Trains on the "train" words and is tested on the "test" words, which it has not seen.
-2. Trains again on every labelled word and saves that model for the game.
-
-To teach it your taste, change yes/no in the CSV (or add rows) and run this again.
+Learns from the "train" words, is tested on the "test" words, which it never learns from, and saves the
+model for the game. To teach it your taste, change yes/no on train words (or add rows) and run this again.
 """
 from __future__ import annotations
 
@@ -18,7 +16,7 @@ from app import judge, words
 
 STEPS = 1500
 LEARNING_RATE = 1.0
-SHRINK = 0.1  # keeps the weights small so the model learns patterns instead of memorising words
+SHRINK = 0.03  # keeps the weights small so the model learns patterns instead of memorising words
 BRIEF_WEIGHT = 10  # the brief's own example (REMARKABLE) is a rule, not an opinion, so it counts as 10 words
 
 
@@ -63,14 +61,14 @@ def train(X: np.ndarray, y: np.ndarray, counts: np.ndarray, verbose: bool = Fals
     return {"mean": mean.tolist(), "scale": scale.tolist(), "weights": weights.tolist(), "bias": float(bias)}
 
 
-def evaluate(rows: list[dict], X: np.ndarray, y: np.ndarray, counts: np.ndarray, verbose: bool = False) -> dict:
+def evaluate(rows: list[dict], X: np.ndarray, y: np.ndarray, counts: np.ndarray, verbose: bool = False) -> tuple[dict, dict]:
     """Train on the train words only, then compare with the plain frequency rule on the test words."""
     test = np.array([r["set"] == "test" for r in rows])
     model = train(X[~test], y[~test], counts[~test], verbose)
     guess = judge.predict(model, X[test]) >= 0.5
     rule = X[test][:, 0] < words.CREATIVE_ZIPF
     truth = y[test] == 1
-    return {
+    return model, {
         "train_words": int((~test).sum()),
         "test_words": int(test.sum()),
         "judge_correct": int((guess == truth).sum()),
@@ -85,7 +83,7 @@ def main() -> None:
     X, y, counts = as_arrays(rows)
 
     print(f"{len(rows)} labelled words, {int(y.sum())} of them creative\n\nLearning from the train words:")
-    result = evaluate(rows, X, y, counts, verbose=True)
+    model, result = evaluate(rows, X, y, counts, verbose=True)
     n = result["test_words"]
     print(f"\nTest on {n} words it has not seen:")
     print(f"  trained judge   {result['judge_correct']}/{n} = {result['judge_correct'] / n:.0%}")
@@ -93,10 +91,9 @@ def main() -> None:
     print("  wrongly called creative:", ", ".join(result["wrongly_creative"]) or "none")
     print("  wrongly called everyday:", ", ".join(result["wrongly_everyday"]) or "none")
 
-    model = train(X, y, counts)
     model["test_result"] = {k: v for k, v in result.items() if not isinstance(v, list)}
     judge.MODEL.write_text(json.dumps(model, indent=1) + "\n")
-    print(f"\nSaved the model, trained on all {len(rows)} words, to {judge.MODEL.name}. Restart the game to use it.")
+    print(f"\nSaved the model to {judge.MODEL.name}. Restart the game to use it.")
 
 
 if __name__ == "__main__":

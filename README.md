@@ -49,8 +49,8 @@ The header in the app says which brain is active (`AI: Claude` or `AI: trained j
 
 ### Retrain the creativity judge
 
-The judge learned from 599 labelled words in `backend/app/data/creativity_labels.csv`. To teach it your taste,
-change `yes`/`no` in the `creative` column or add rows (`labelled_by` can be your name, `set` should be `train`), then:
+The judge learned from 2,419 labelled words (1,922 to learn from, 497 kept for testing) in `backend/app/data/creativity_labels.csv`. To teach it your taste,
+change `yes`/`no` in the `creative` column on `train` rows or add rows (`labelled_by` can be your name, `set` should be `train`), then:
 
 ```bash
 cd backend && python train_judge.py    # takes a few seconds, then restart the game
@@ -89,7 +89,7 @@ The same routes are also served under `/api/...` for the browser app. Interactiv
 cd backend && pytest -q
 ```
 
-55 tests cover the trained judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
+63 tests cover the trained judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
 persistence across a restart and the API. See [TESTING.md](TESTING.md).
 
 ## Project layout
