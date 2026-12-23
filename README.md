@@ -45,7 +45,7 @@ ant auth login            # or: export ANTHROPIC_API_KEY=sk-ant-...
 uvicorn app.main:app --port 8000
 ```
 
-The header in the app says which brain is active (`AI: Claude` or `AI: trained judge + dictionary`).
+The header in the app says which brain is active (`AI: Claude` or `AI: offline`, meaning the trained judge plus the dictionary).
 
 ### Retrain the creativity judge
 

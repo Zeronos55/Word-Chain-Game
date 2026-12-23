@@ -102,7 +102,6 @@ h3 { font-size: 1rem; margin: 1.5rem 0 0.75rem; }
 .chip.cascade { background: var(--cascade); color: #fff; }
 .eq { font-weight: 700; color: var(--ink); }
 .reason { font-size: 0.8rem; margin-top: 2px; }
-.reason.soft { color: var(--muted); font-style: italic; }
 .typing { display: flex; gap: 4px; padding: 14px; }
 .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1s infinite; }
 .typing span:nth-child(2) { animation-delay: 0.15s; }

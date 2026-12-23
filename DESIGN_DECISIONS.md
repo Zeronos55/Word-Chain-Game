@@ -57,7 +57,8 @@ The LLM is never trusted with a rule that code can check.
   ENABLE word list. Same answer every time, no API call.
 - **Creativity** is the one judgment the brief gives the AI. It depends only on how
   uncommon the word is; length has its own bonus in step 4. Claude is given the word's `wordfreq` frequency as
-  evidence, then returns a JSON verdict and a short reason shown in the chat. Offline, or if a Claude call fails,
+  evidence, then returns a JSON verdict and a short reason. Players see only the points, not the
+  reason, which stays in the API response for debugging. Offline, or if a Claude call fails,
   the trained judge (next section) decides. If its files are missing too, a word is creative when its Zipf frequency is below 4.3 (used less than about 20 times per million words). The
   cutoff is one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by the Claude prompt and this last-resort rule. It is set so that the brief's
   example word REMARKABLE (4.29) counts as creative. The trade-off is that familiar words such as SALAD and
