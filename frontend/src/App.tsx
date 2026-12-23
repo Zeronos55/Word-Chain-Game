@@ -29,7 +29,7 @@ export default function App() {
           <div>
             <h1>AI Word Chain</h1>
             <p className="muted small">
-              10 rounds against the AI{brain ? ` · AI: ${brain === 'claude' ? 'Claude' : 'offline dictionary'}` : ''}
+              10 rounds against the AI{brain ? ` · AI: ${brain === 'claude' ? 'Claude' : 'offline'}` : ''}
             </p>
           </div>
         </div>

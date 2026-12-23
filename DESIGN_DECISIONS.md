@@ -57,14 +57,48 @@ The LLM is never trusted with a rule that code can check.
   ENABLE word list. Same answer every time, no API call.
 - **Creativity** is the one judgment the brief gives the AI. It depends only on how
   uncommon the word is; length has its own bonus in step 4. Claude is given the word's `wordfreq` frequency as
-  evidence, then returns a JSON verdict and a short reason shown in the chat. Offline, or if a Claude call fails,
-  a word is creative when its Zipf frequency is below 4.3 (used less than about 20 times per million words). The
-  cutoff is one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by both judges. It is set so that the brief's
+  evidence, then returns a JSON verdict and a short reason. Players see only the points, not the
+  reason, which stays in the API response for debugging. Offline, or if a Claude call fails,
+  the trained judge (next section) decides. If its files are missing too, a word is creative when its Zipf frequency is below 4.3 (used less than about 20 times per million words). The
+  cutoff is one setting, `CREATIVE_ZIPF` in `app/words.py`, shared by the Claude prompt and this last-resort rule. It is set so that the brief's
   example word REMARKABLE (4.29) counts as creative. The trade-off is that familiar words such as SALAD and
   PASSPORT count too; at 3.0 only rare words like ZEPHYR would.
 - **AI words** are proposed by the brain and then checked in code for dictionary, length, first letter,
   uniqueness and, on Hard, that it does not end in S. A rejected word is retried with the reason fed back, up
   to 5 times, then the dictionary picker supplies a compliant word. The AI also never plays slurs or profanity.
+
+### Added endings: -S and -ED
+
+A player cannot earn the +5 by adding -S or -ED to an everyday word. `judge_word` in `app/brain.py` finds the root
+(`strip_endings` in `app/words.py`) and passes only the root to the judge, so the rule holds for the trained judge,
+Claude and the frequency backup alike. TABLES is judged as TABLE; APHORISMS still earns the bonus because APHORISM does.
+Words that naturally end that way, such as GLASS, SACRED and SPECIES, are judged as themselves. The root is found by
+spelling rules plus a short exception list, so an unusual word can occasionally be matched to the wrong root. The brief's
+length bonus is unchanged and still counts every letter.
+
+### The trained creativity judge
+
+`app/judge.py` is a logistic regression trained by `train_judge.py`, in plain NumPy. It uses 28 clues per word: how
+often the word is used, how often its closest common relative is used, whether its meaning is on file, and 25 numbers
+describing its meaning, reduced from public GloVe word vectors. Length is not a clue, because the brief scores it
+separately.
+
+- **Word families:** the clues describe the base form, so TABLE and TABLES, or ABANDON and ABANDONED, get the same
+  verdict. Of 3,429 common words, 90 (3%) still have an -S, -ED or -ING form judged differently, down from 1,748 (51%)
+  in the first version.
+- **Labels:** 2,419 words, 1,922 for training and 497 only for testing. Most were sampled across all frequency levels;
+  about 325 training words were hand-picked everyday objects and short uncommon words, where the judge was weakest.
+  All were labelled by Claude with one rule: everyday if most people would say it in ordinary daily talk, creative if it
+  is formal, technical, literary or more precise. No person has reviewed them.
+- **REMARKABLE** counts as 10 words in training, because the brief makes it a rule.
+- **Result:** on the 497 test words, which neither version was trained on, the judge agrees with the labels on 427
+  (86%). The first version agrees on 410 (82%) and the 4.3 frequency rule on 361 (73%). The first 298 test words had
+  been scored before the hand-picked words were chosen; on the 199 added afterwards the count is 171 (86%) against 162
+  (81%) for the first version. This measures agreement with Claude's labels, not an objective truth.
+- **Why not frequency alone:** SALAD and REMARKABLE are almost equally frequent, so no cutoff separates them well.
+- **Known limits:** it is stricter than the 4.3 rule and unsure about borderline words. Longer words are still called
+  creative more often than short ones of similar frequency. The labels lean the same way, since formal and technical
+  English words tend to be longer.
 
 ### Difficulty
 

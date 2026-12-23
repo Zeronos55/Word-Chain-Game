@@ -1,4 +1,4 @@
-"""The AI's judgement: Claude when a key is set, an offline dictionary brain otherwise.
+"""The AI's judgement: Claude when a key is set, the trained judge plus the dictionary otherwise.
 
 The LLM is never trusted for rules: every word it proposes is checked in code
 (app.words.check_ai_word) before it is played.
@@ -10,6 +10,7 @@ import logging
 import os
 from typing import Protocol
 
+from . import judge as trained_judge
 from . import words
 
 log = logging.getLogger(__name__)
@@ -32,10 +33,12 @@ class Brain(Protocol):
 
 
 class OfflineBrain:
+    """The trained model judges creativity; the dictionary picks the AI's words."""
+
     name = "offline"
 
     def judge(self, word: str) -> tuple[bool, str]:
-        return words.offline_is_creative(word)
+        return trained_judge.judge(word)
 
     def propose(self, difficulty, last_letter, used, feedback=None):
         return words.offline_pick(difficulty, last_letter, used)
@@ -123,11 +126,26 @@ def make_brain() -> Brain:
 
 
 def judge_word(brain: Brain, word: str) -> tuple[bool, str]:
+    """Creative or not, whichever judge is active.
+
+    An added -S or -ED never earns the bonus: the judge only ever sees the root, so TABLES is judged as TABLE.
+    """
+    root = words.strip_endings(word)
+    creative, reason = _judge_root(brain, root)
+    return creative, reason if root == word else f"Judged as {root.upper()}: {reason}"
+
+
+def _judge_root(brain: Brain, word: str) -> tuple[bool, str]:
     try:
         return brain.judge(word)
     except Exception as exc:
-        log.warning("judge failed (%s); falling back to word frequency", exc)
-        return words.offline_is_creative(word)
+        log.warning("judge failed (%s); falling back", exc)
+    if not isinstance(brain, OfflineBrain):
+        try:
+            return trained_judge.judge(word)
+        except Exception as exc:
+            log.warning("trained judge failed (%s); falling back to word frequency", exc)
+    return words.offline_is_creative(word)
 
 
 def choose_ai_word(brain: Brain, difficulty: str, last_letter: str, used: list[str]) -> tuple[str | None, int]:
