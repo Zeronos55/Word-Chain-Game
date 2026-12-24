@@ -3,7 +3,7 @@
 Run everything with:
 
 ```bash
-cd backend && pytest -q        # 88 tests, about 15 seconds, no network or API key needed
+cd backend && pytest -q        # 101 tests, about 15 seconds, no network or API key needed
 ```
 
 Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
@@ -30,7 +30,18 @@ check the real SDK request without calling the API.
 | 200 Hard-mode AI words | None ends in S |
 | Hard mode AI word ELEPHANTS | Rejected; ELEPHANT accepted |
 | Creativity offline (ZEPHYR, REMARKABLE vs TABLE, ENTERTAINMENT) | Decided by rarity only, never length |
-| Offensive words | Never offered by the AI picker |
+| Offensive or sexual words | Never played by the AI; lookalikes such as ANALYSIS still can be |
+
+## Trained opponent (`tests/test_opponent.py`)
+
+| Case | Expected |
+| --- | --- |
+| 270 words made per difficulty | Over 70% playable first time and different from each other |
+| About 100 words in a row per difficulty, every starting letter except X | All follow the difficulty rules, none repeated |
+| Misspelling, then a Hard word ending in S | Both rejected and retried |
+| Model always misspells, or its file is missing | The dictionary picker steps in |
+| No API key | The trained models play |
+| Training on two words | It learns to spell both |
 
 ## Trained judge (`tests/test_judge.py`)
 

@@ -51,7 +51,7 @@ Only the player is scored. The AI's words are not.
 
 ## Who judges what
 
-The LLM is never trusted with a rule that code can check.
+No model is trusted with a rule that code can check.
 
 - **Validity** (letters only, in the dictionary, right first letter, not used) is checked in code against the
   ENABLE word list. Same answer every time, no API call.
@@ -65,7 +65,24 @@ The LLM is never trusted with a rule that code can check.
   PASSPORT count too; at 3.0 only rare words like ZEPHYR would.
 - **AI words** are proposed by the brain and then checked in code for dictionary, length, first letter,
   uniqueness and, on Hard, that it does not end in S. A rejected word is retried with the reason fed back, up
-  to 5 times, then the dictionary picker supplies a compliant word. The AI also never plays slurs or profanity.
+  to 5 times, then the dictionary picker supplies a compliant word. The AI also never plays slurs,
+  profanity or sexual words.
+
+### The trained opponent
+
+`app/speller.py` is a small neural network that makes the AI's words. It is a language model over letters instead of
+whole words: given the difficulty and the letters so far, it gives a probability for each next letter, draws one, and
+repeats until it decides the word is finished. `train_opponent.py` trains it in plain NumPy, in a minute or two.
+
+- **Why not an API or a downloaded model:** the game has to run on any PC. The model is about 420 KB, ships with the
+  repo and needs nothing beyond `requirements.txt`. The brief names the agent framework but does not require an LLM.
+- **What it learned from:** 11,100 dictionary words (2,679 easy, 4,045 medium, 4,376 hard) in each difficulty's length
+  and commonness band. Hard examples never end in S, but that rule is still enforced in code.
+- **How it plays:** it has no word list at play time, so it can misspell, e.g. NASTER. The agent's check rejects those
+  and it tries again, up to 5 times. In 180 simulated games, 92% of its 1,800 words were accepted first time, 8% after
+  a retry, and 2 came from the backup dictionary picker (once for X, which few words start with).
+- **Known limits:** it mostly spells words it was trained on; about 2% of its playable words were not in its examples.
+  It does not know what words mean and does not plan ahead to trap the player.
 
 ### Added endings: -S and -ED
 
@@ -102,13 +119,13 @@ separately.
 
 ### Difficulty
 
-| Level | AI word length | Offline frequency band (Zipf) | Extra rule |
+| Level | AI word length | Frequency band the opponent learned (Zipf) | Extra rule |
 | --- | --- | --- | --- |
 | Easy | 4-6 | ≥ 4.0 (everyday) | |
 | Medium | 6-8 | 3.0-4.6 (well-known) | |
 | Hard | 8-12 | 1.5-3.4 (uncommon) | Never ends in S, enforced in code with retries |
 
-The offline picker also avoids words ending in X, Q, Z or J when it can, so the player is not handed a dead end.
+Its examples leave out words ending in X, Q, Z or J, and the backup picker avoids them when it can, so the player is not handed a dead end.
 
 ## Win / loss definition
 

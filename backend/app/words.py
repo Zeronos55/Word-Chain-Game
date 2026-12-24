@@ -23,15 +23,20 @@ DIFFICULTY_RULES = {
 # The offline judge applies it directly; the AI judge is given it as a guide.
 CREATIVE_ZIPF = 4.3
 
-# Words the AI never plays, even if they are in the dictionary: slurs, profanity,
-# and words that read as slurs. Matched as prefixes so inflections are covered too.
+# Words the AI never plays, even if they are in the dictionary: slurs, profanity, words that read as slurs,
+# and sexual or violent words that would be awkward in a game. Matched as prefixes so inflections are covered too.
 BLOCKED_PREFIXES = (
     "nigg", "fag", "dyke", "kike", "spic", "chink", "gook", "wetback", "retard", "tranny",
     "fuck", "shit", "cunt", "bitch", "bastard", "whore", "slut", "twat", "wank", "pussy",
     "piss", "asshole", "molest", "nazi", "porn", "jizz", "rapist",
+    "sexual", "erotic", "nipple", "titt", "penis", "vagina", "genital", "testic", "scrotum", "clitor", "foreskin",
+    "orgas", "masturbat", "ejaculat", "erectil", "semen", "dildo", "fetish", "bondage", "fondl", "horny", "boob",
+    "kinki", "nude", "nudit", "hooker", "prostitut", "brothel", "pedophil", "bestial", "incest", "homoerotic",
+    "goddam", "genocid", "slave", "enslave",
 )
-# Exact words only, so cocktail, arsenal and grape stay playable.
-BLOCKED_WORDS = frozenset({"cock", "cocks", "dick", "dicks", "arse", "arses", "rape", "raped", "rapes", "raping"})
+# Exact words only, so cocktail, arsenal, analysis and condominium stay playable.
+BLOCKED_WORDS = frozenset({"cock", "cocks", "dick", "dicks", "arse", "arses", "rape", "raped", "rapes", "raping",
+                           "anal", "tits", "condom", "condoms", "orgy", "orgies", "lynching", "lynchings"})
 
 
 def is_blocked(word: str) -> bool:

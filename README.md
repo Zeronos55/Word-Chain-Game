@@ -6,7 +6,8 @@ game. Creative (uncommon) words earn bonuses, and three in a row trigger a ×2 c
 
 - **Backend:** Python 3.10+, FastAPI, LangGraph agent, SQLite
 - **Frontend:** React + Vite + TypeScript, chat-style UI
-- **AI:** a creativity judge trained for this game, plus a dictionary word picker; or Claude when a key is set
+- **AI:** two small models trained for this game, an opponent that makes its own words and a creativity judge. They
+  come with the repo, so there is no API key, internet or extra download; Claude is optional
 
 ![Hard mode game](screenshots/game-hard.png)
 
@@ -37,15 +38,26 @@ http://localhost:5173 (Vite proxies `/api` to port 8000).
 
 ### Using Claude as the AI
 
-Without credentials the game runs fully offline: the AI picks words from a 172k-word dictionary and the trained
-judge (below) decides creativity. To let Claude generate words and judge creativity:
+You don't need this to play. Without a key the game runs fully offline on its own trained models: the opponent spells
+its own words and the judge decides creativity (both below). To let Claude do both instead:
 
 ```bash
 ant auth login            # or: export ANTHROPIC_API_KEY=sk-ant-...
 uvicorn app.main:app --port 8000
 ```
 
-To check which one is active, open http://localhost:8000/health: `claude`, or `offline` for the trained judge plus the dictionary.
+To check which one is active, open http://localhost:8000/health: `claude`, or `offline` for the game's own trained models.
+
+### Retrain the opponent
+
+The opponent learned to spell from about 11,000 example words, one letter at a time. To train it again:
+
+```bash
+cd backend && python train_opponent.py    # a minute or two, then restart the game
+```
+
+It prints how many of the words it makes are playable, with examples. Difficulty bands are in `DIFFICULTY_RULES` and
+words the AI must never play are in `BLOCKED_PREFIXES` and `BLOCKED_WORDS`, all in `app/words.py`.
 
 ### Retrain the creativity judge
 
@@ -66,7 +78,7 @@ word's verdict, so correct several similar words to shift it.
 | `ANTHROPIC_API_KEY` | unset | Turns on the Claude brain |
 | `ANTHROPIC_MODEL` | `claude-opus-5-5` | Claude model for word generation and judging |
 | `ANTHROPIC_EFFORT` | `low` | Effort level; word games need little thinking |
-| `WORDCHAIN_OFFLINE` | `0` | `1` forces the offline brain even with a key |
+| `WORDCHAIN_OFFLINE` | `0` | `1` uses the game's own models even with a key |
 | `WORDCHAIN_DB` | `backend/wordchain.db` | SQLite file; stats survive restarts |
 
 ## API
@@ -89,7 +101,7 @@ The same routes are also served under `/api/...` for the browser app. Interactiv
 cd backend && pytest -q
 ```
 
-88 tests cover the trained judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
+101 tests cover the trained opponent and judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
 persistence across a restart and the API. See [TESTING.md](TESTING.md).
 
 ## Project layout
@@ -99,8 +111,10 @@ backend/
   app/session.py    ChainSession TypedDict (the agent state)
   app/agent.py      LangGraph graphs: start and turn
   app/scoring.py    4-step scoring with the cascade factor
-  app/words.py      dictionary, word rules, offline word picker
-  app/brain.py      Claude brain + offline brain, retry-until-compliant loop
+  app/words.py      dictionary, word rules, backup word picker
+  app/brain.py      trained models or Claude, retry-until-compliant loop
+  app/speller.py    trained opponent: spells the AI's words letter by letter
+  train_opponent.py trains the opponent
   app/judge.py      trained creativity judge
   train_judge.py    trains the judge from app/data/creativity_labels.csv
   build_vectors.py  rebuilds the word-meaning file (only if the dictionary changes)

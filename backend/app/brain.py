@@ -1,6 +1,6 @@
-"""The AI's judgement: Claude when a key is set, the trained judge plus the dictionary otherwise.
+"""The AI's judgement: two models trained for this game, or Claude when a key is set.
 
-The LLM is never trusted for rules: every word it proposes is checked in code
+Neither is trusted for rules: every word they propose is checked in code
 (app.words.check_ai_word) before it is played.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import os
 from typing import Protocol
 
 from . import judge as trained_judge
-from . import words
+from . import speller, words
 
 log = logging.getLogger(__name__)
 
@@ -33,7 +33,7 @@ class Brain(Protocol):
 
 
 class OfflineBrain:
-    """The trained model judges creativity; the dictionary picks the AI's words."""
+    """The game's own trained models: one makes the AI's words, the other judges creativity. No key or internet."""
 
     name = "offline"
 
@@ -41,7 +41,7 @@ class OfflineBrain:
         return trained_judge.judge(word)
 
     def propose(self, difficulty, last_letter, used, feedback=None):
-        return words.offline_pick(difficulty, last_letter, used)
+        return speller.spell(difficulty, last_letter)
 
 
 class ClaudeBrain:
