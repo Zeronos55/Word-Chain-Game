@@ -5,7 +5,7 @@ import pytest
 import train_opponent
 from app import brain as brain_mod
 from app import speller, words
-from app.brain import OfflineBrain, choose_ai_word
+from app.brain import OfflineBrain, find_words
 
 LEVELS = ["easy", "medium", "hard"]
 
@@ -23,15 +23,16 @@ def test_most_words_are_playable_first_time(difficulty):
 def test_played_words_always_follow_the_rules(difficulty):
     used = []
     for letter in ["", *"abcdefghijklmnopqrstuvwyz"] * 4:
-        word, _ = choose_ai_word(OfflineBrain(), difficulty, letter, used)
-        assert words.check_ai_word(word, difficulty, letter, used) is None
-        used.append(word)
+        ideas, _ = find_words(OfflineBrain(), difficulty, letter, used, wanted=6)
+        assert ideas and len(set(ideas)) == len(ideas)
+        assert all(words.check_ai_word(w, difficulty, letter, used) is None for w in ideas)
+        used.append(ideas[0])
 
 
 def test_misspelling_is_rejected_and_retried(monkeypatch):
     made = iter(["naster", "elephants", "elephant"])
     monkeypatch.setattr(speller, "spell", lambda *a: next(made))
-    assert choose_ai_word(OfflineBrain(), "hard", "e", []) == ("elephant", 3)
+    assert find_words(OfflineBrain(), "hard", "e", []) == (["elephant"], 3)
 
 
 @pytest.mark.parametrize("broken", ["always misspells", "model file missing"])
@@ -41,7 +42,7 @@ def test_dictionary_steps_in_when_the_model_cannot_answer(monkeypatch, broken):
             raise FileNotFoundError(speller.MODEL)
         return "qqqq"
     monkeypatch.setattr(speller, "spell", spell)
-    word, _ = choose_ai_word(OfflineBrain(), "medium", "t", [])
+    (word,), _ = find_words(OfflineBrain(), "medium", "t", [], wanted=6)
     assert words.check_ai_word(word, "medium", "t", []) is None
 
 

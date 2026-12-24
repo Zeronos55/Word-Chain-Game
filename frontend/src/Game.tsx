@@ -181,7 +181,7 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
 
       <div className="chat card" aria-live="polite">
         {session.history.map((h, i) => (
-          <Bubble key={i} entry={h} />
+          <Bubble key={i} entry={h} showThinking={over} />
         ))}
         {pending && (
           <>
@@ -227,12 +227,19 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
   )
 }
 
-function Bubble({ entry }: { entry: TurnEntry }) {
+function Bubble({ entry, showThinking }: { entry: TurnEntry; showThinking: boolean }) {
   if (entry.speaker === 'ai') {
     return (
       <div className="bubble ai">
         <div className="who">AI · round {entry.round}</div>
         <div className="word">{entry.word.toUpperCase()}</div>
+        {showThinking && entry.thinking && (
+          <details className="thinking">
+            <summary>Why this word?</summary>
+            <p>{entry.thinking.reason}</p>
+            <p>I considered {entry.thinking.considered.map((c) => c.word.toUpperCase()).join(', ')}.</p>
+          </details>
+        )}
       </div>
     )
   }

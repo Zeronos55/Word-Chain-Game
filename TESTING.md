@@ -3,7 +3,7 @@
 Run everything with:
 
 ```bash
-cd backend && pytest -q        # 101 tests, about 15 seconds, no network or API key needed
+cd backend && pytest -q        # 111 tests, about 15 seconds, no network or API key needed
 ```
 
 Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
@@ -31,6 +31,16 @@ check the real SDK request without calling the API.
 | Hard mode AI word ELEPHANTS | Rejected; ELEPHANT accepted |
 | Creativity offline (ZEPHYR, REMARKABLE vs TABLE, ENTERTAINMENT) | Decided by rarity only, never length |
 | Offensive or sexual words | Never played by the AI; lookalikes such as ANALYSIS still can be |
+
+## The opponent's reasoning (`tests/test_strategy.py`)
+
+| Case | Expected |
+| --- | --- |
+| PLANES, PLENTY, PLANET on each difficulty | Easy leaves S (most answers), Medium and Hard leave Y (fewest) |
+| Player was already given Y three times | Switches letter and says so |
+| 2 creative words in a row | Medium and Hard try to stop the streak; Easy does not |
+| Only one idea, or all ideas end in the same letter | The reason says so |
+| Start a game | Ideas and reason are saved with the AI's word |
 
 ## Trained opponent (`tests/test_opponent.py`)
 

@@ -55,7 +55,7 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
     app.state.brain = brain
 
     def public(s: ChainSession) -> dict:
-        return {k: v for k, v in s.items() if k not in ("pending_word",)}
+        return {k: v for k, v in s.items() if k not in ("pending_word", "ai_ideas")}
 
     def get_session(game_id: str) -> ChainSession:
         s = store.load_session(game_id)

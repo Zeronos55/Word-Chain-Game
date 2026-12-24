@@ -90,6 +90,9 @@ h3 { font-size: 1rem; margin: 1.5rem 0 0.75rem; }
 .bubble .who { font-size: 0.72rem; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
 .bubble .word { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.06em; }
 .bubble.ai { align-self: flex-start; background: #f0f2f6; border-bottom-left-radius: 4px; }
+.thinking { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+.thinking summary { cursor: pointer; }
+.thinking p { margin: 4px 0 0; }
 .bubble.player { align-self: flex-end; background: var(--accent-soft); border-bottom-right-radius: 4px; }
 .bubble.player.creative { background: var(--creative-soft); }
 .bubble.player.cascade { background: var(--cascade-soft); border: 1px solid #ffd2b3; }

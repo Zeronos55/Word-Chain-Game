@@ -20,6 +20,7 @@ class TurnEntry(TypedDict):
     creative: NotRequired[bool]
     reason: NotRequired[str]
     score: NotRequired[dict]
+    thinking: NotRequired[dict]  # AI words only: the ideas it considered and why it chose this one
 
 
 class ChainSession(TypedDict):
@@ -40,6 +41,7 @@ class ChainSession(TypedDict):
     # Per-turn working fields, cleared at the start of each turn
     pending_word: NotRequired[Optional[str]]
     last_turn: NotRequired[Optional[dict]]
+    ai_ideas: NotRequired[Optional[list[str]]]
 
 
 def new_session(game_id: str, username: str, difficulty: Difficulty) -> ChainSession:
@@ -58,4 +60,5 @@ def new_session(game_id: str, username: str, difficulty: Difficulty) -> ChainSes
         end_reason=None,
         pending_word=None,
         last_turn=None,
+        ai_ideas=None,
     )

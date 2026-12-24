@@ -4,7 +4,7 @@ from __future__ import annotations
 from langgraph.graph import END, START, StateGraph
 
 from . import brain as brain_mod
-from . import words
+from . import strategy, words
 from .scoring import score_word
 from .session import MAX_ROUNDS, ChainSession
 
@@ -14,18 +14,32 @@ def build_graphs(brain: brain_mod.Brain, on_finish):
 
     # ---- nodes: each takes the ChainSession and returns only the fields it changes ----
 
-    def ai_move(s: ChainSession) -> dict:
-        word, attempts = brain_mod.choose_ai_word(brain, s["difficulty"], s["last_letter"], s["used_words"])
+    def brainstorm(s: ChainSession) -> dict:
+        """Come up with words that meet every rule."""
+        ideas, attempts = brain_mod.find_words(brain, s["difficulty"], s["last_letter"], s["used_words"],
+                                               getattr(brain, "ideas", 1))
+        return {"ai_ideas": ideas, "last_turn": {**(s.get("last_turn") or {}), "ai_attempts": attempts}}
+
+    def choose_move(s: ChainSession) -> dict:
+        """Weigh the ideas, looking one move ahead, and play one."""
+        ideas = s["ai_ideas"]
         history = list(s.get("history") or [])
-        last_turn = dict(s.get("last_turn") or {})
-        if word is None:
+        last_turn = dict(s["last_turn"])
+        if not ideas:
             # The AI is stuck: the player wins.
             last_turn["ai_word"] = None
             return {"game_status": "completed", "outcome": "win",
-                    "end_reason": "The AI could not find a valid word.", "last_turn": last_turn}
-        history.append({"speaker": "ai", "word": word, "round": s["current_round"], "valid": True})
-        last_turn.update({"ai_word": word, "ai_attempts": attempts})
+                    "end_reason": "The AI could not find a valid word.", "ai_ideas": None, "last_turn": last_turn}
+        entry = {"speaker": "ai", "round": s["current_round"], "valid": True}
+        if len(ideas) > 1:
+            given = [h["word"][-1] for h in history if h["speaker"] == "ai"]
+            word, entry["thinking"] = strategy.choose(ideas, s["difficulty"], s["cascade_streak"], given)
+        else:
+            word = ideas[0]
+        history.append({**entry, "word": word})
+        last_turn["ai_word"] = word
         return {
+            "ai_ideas": None,
             "used_words": s["used_words"] + [word],
             "last_letter": word[-1],
             "history": history,
@@ -79,31 +93,33 @@ def build_graphs(brain: brain_mod.Brain, on_finish):
         return "finish" if s["game_status"] != "active" else "judge_creativity"
 
     def after_advance(s: ChainSession) -> str:
-        return "finish" if s["game_status"] != "active" else "ai_move"
+        return "finish" if s["game_status"] != "active" else "brainstorm"
 
     def after_ai(s: ChainSession) -> str:
         return "finish" if s["game_status"] != "active" else END
 
-    # Start: the AI generates the opening word.
+    # Start: the AI thinks of an opening word.
     start = StateGraph(ChainSession)
-    start.add_node("ai_move", ai_move)
-    start.add_node("finish", finish)
-    start.add_edge(START, "ai_move")
-    start.add_conditional_edges("ai_move", after_ai, ["finish", END])
+    for name, fn in [("brainstorm", brainstorm), ("choose_move", choose_move), ("finish", finish)]:
+        start.add_node(name, fn)
+    start.add_edge(START, "brainstorm")
+    start.add_edge("brainstorm", "choose_move")
+    start.add_conditional_edges("choose_move", after_ai, ["finish", END])
     start.add_edge("finish", END)
 
-    # Turn: validate -> judge -> score -> advance -> AI reply (or finish).
+    # Turn: validate -> judge -> score -> advance -> brainstorm -> choose the reply (or finish).
     turn = StateGraph(ChainSession)
     for name, fn in [("validate_word", validate_word), ("judge_creativity", judge_creativity),
-                     ("score_round", score_round), ("advance", advance), ("ai_move", ai_move),
-                     ("finish", finish)]:
+                     ("score_round", score_round), ("advance", advance), ("brainstorm", brainstorm),
+                     ("choose_move", choose_move), ("finish", finish)]:
         turn.add_node(name, fn)
     turn.add_edge(START, "validate_word")
     turn.add_conditional_edges("validate_word", after_validate, ["finish", "judge_creativity"])
     turn.add_edge("judge_creativity", "score_round")
     turn.add_edge("score_round", "advance")
-    turn.add_conditional_edges("advance", after_advance, ["finish", "ai_move"])
-    turn.add_conditional_edges("ai_move", after_ai, ["finish", END])
+    turn.add_conditional_edges("advance", after_advance, ["finish", "brainstorm"])
+    turn.add_edge("brainstorm", "choose_move")
+    turn.add_conditional_edges("choose_move", after_ai, ["finish", END])
     turn.add_edge("finish", END)
 
     return start.compile(), turn.compile()

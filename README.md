@@ -48,6 +48,12 @@ uvicorn app.main:app --port 8000
 
 To check which one is active, open http://localhost:8000/health: `claude`, or `offline` for the game's own trained models.
 
+### How the opponent thinks
+
+Before each move it comes up with six words, counts how many familiar words the player could answer each one with, and
+picks one: generous on Easy, a little pushy on Medium, and the hardest letter it can find on Hard. When the game is over,
+**Why this word?** under each AI word shows its reason.
+
 ### Retrain the opponent
 
 The opponent learned to spell from about 11,000 example words, one letter at a time. To train it again:
@@ -101,7 +107,7 @@ The same routes are also served under `/api/...` for the browser app. Interactiv
 cd backend && pytest -q
 ```
 
-101 tests cover the trained opponent and judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
+111 tests cover the trained opponent, its reasoning, the judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
 persistence across a restart and the API. See [TESTING.md](TESTING.md).
 
 ## Project layout
@@ -114,6 +120,7 @@ backend/
   app/words.py      dictionary, word rules, backup word picker
   app/brain.py      trained models or Claude, retry-until-compliant loop
   app/speller.py    trained opponent: spells the AI's words letter by letter
+  app/strategy.py   the opponent's reasoning: compares its ideas and picks one
   train_opponent.py trains the opponent
   app/judge.py      trained creativity judge
   train_judge.py    trains the judge from app/data/creativity_labels.csv

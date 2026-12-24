@@ -8,8 +8,8 @@ it and returns only the fields it changes. There is no second copy of game state
 
 Two compiled graphs share the same nodes (`app/agent.py`):
 
-- **start:** `ai_move` → end. The AI plays the opening word.
-- **turn:** `validate_word` → `judge_creativity` → `score_round` → `advance` → `ai_move` → end, with a
+- **start:** `brainstorm` → `choose_move` → end. The AI plays the opening word.
+- **turn:** `validate_word` → `judge_creativity` → `score_round` → `advance` → `brainstorm` → `choose_move` → end, with a
   branch to `finish` when the word is invalid, round 10 is complete, or the AI cannot find a word.
 
 `finish` writes the game row and player stats. Between requests the session is saved as JSON in SQLite, so an
@@ -28,7 +28,7 @@ The nine fields from the brief are kept exactly (`game_id`, `username`, `difficu
 | `history` | Every word with speaker, round, creativity verdict and score breakdown, so the chat can be redrawn after a refresh |
 | `outcome` | `win` / `loss` / `forfeit`, separate from `game_status` because `completed` covers both wins and losses |
 | `end_reason` | Human-readable reason the game ended |
-| `pending_word`, `last_turn` | Per-turn working fields: the word being judged and the result returned to the client |
+| `pending_word`, `last_turn`, `ai_ideas` | Per-turn working fields: the word being judged, the result returned to the client, and the words the AI is choosing between |
 
 `current_round` is the round the player is on, starting at 1. `used_words` includes the AI's words, so neither
 side can repeat a word.
@@ -82,7 +82,32 @@ repeats until it decides the word is finished. `train_opponent.py` trains it in 
   and it tries again, up to 5 times. In 180 simulated games, 92% of its 1,800 words were accepted first time, 8% after
   a retry, and 2 came from the backup dictionary picker (once for X, which few words start with).
 - **Known limits:** it mostly spells words it was trained on; about 2% of its playable words were not in its examples.
-  It does not know what words mean and does not plan ahead to trap the player.
+  It does not know what words mean.
+
+### How the opponent reasons
+
+`brainstorm` collects up to six words that pass every rule. `choose_move` (`app/strategy.py`) then looks one move ahead:
+for each word it counts the familiar words the player could answer with (used at least once per million words, added -S
+and -ED forms not counted). Y has about 56, S about 1,876.
+
+- **Easy** leaves the most answers, **Medium** leans towards fewer, **Hard** goes for the fewest.
+- **Creative streak:** once the player has 2 or more creative words in a row, Medium and Hard also favour letters with few
+  creative answers, to stop the ×2.
+- **Variety:** a letter it has already given becomes less attractive each time, so Hard is not all Y.
+
+The ideas and the reason are stored with the AI's word in `history`, and the app shows them once the game is over so they
+do not give away tactics during play. The reasoning is written rules on top of the trained model, not something the model
+learned. Claude proposes one word at a time, because each is a paid call, so it skips this step.
+
+In 250 simulated games per difficulty, against a player who picks familiar words at random:
+
+| | Typical number of answers left (median) | Player's average score |
+| --- | --- | --- |
+| Easy | 810 → 951 | 166 → 174 |
+| Medium | 950 → 523 | 167 → 155 |
+| Hard | 671 → 363 | 168 → 149 |
+
+Each cell is without reasoning → with it.
 
 ### Added endings: -S and -ED
 
