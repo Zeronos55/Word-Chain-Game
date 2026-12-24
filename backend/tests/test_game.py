@@ -245,3 +245,66 @@ def test_average_score_does_not_drift(tmp_path):
     for i, score in enumerate(scores):
         store.record_game({**new_session(f"g{i}", "dee", "easy"), "total_score": score, "outcome": "win"})
     assert store.stats("dee")["average_score"] == round(sum(scores) / len(scores), 2)
+
+
+def test_resending_a_word_after_a_lost_reply_is_safe(make_client):
+    c = make_client(ScriptedBrain(bad_first=["area"]))
+    s = start(c)
+    url = f"/game/{s['game_id']}/turn"
+    first = c.post(url, json={"word": "apple", "round": 1}).json()
+    again = c.post(url, json={"word": " Apple", "round": 1})
+    assert again.status_code == 200 and again.json() == first  # nothing played or scored twice
+    assert c.post(url, json={"word": "arrow", "round": 1}).status_code == 409  # a different word for a played round
+    assert c.post(url, json={"word": "arrow", "round": 5}).status_code == 409
+    s = c.get(f"/game/{s['game_id']}/state").json()["session"]
+    assert s["game_status"] == "active" and s["current_round"] == 2
+
+
+@pytest.mark.parametrize("ending", ["win", "loss"])
+def test_resending_the_last_word_shows_the_result(make_client, ending):
+    c = make_client()
+    s = start(c)
+    for _ in range(9 if ending == "win" else 0):
+        s = play_valid(c, s)["session"]
+    word = player_word(s["last_letter"], s["used_words"]) if ending == "win" else "zzzzqq"
+    body = {"word": word, "round": s["current_round"]}
+    replies = [c.post(f"/game/{s['game_id']}/turn", json=body).json() for _ in range(2)]
+    assert replies[0] == replies[1] and replies[1]["session"]["outcome"] == ending
+    assert c.get("/stats/alice").json()["total_games"] == 1
+
+
+def test_unfinished_game_is_offered_until_it_ends(make_client):
+    c = make_client()
+    url = "/players/alice/unfinished-game"
+    assert c.get(url).json() == {"session": None}
+    s = play_valid(c, start(c))["session"]
+    start(c, user="Alice")  # usernames are case-sensitive, so this is another player
+    assert c.get(url).json()["session"] == s
+    c.post(f"/game/{s['game_id']}/quit")
+    assert c.get(url).json() == {"session": None}
+
+
+def test_api_docs_describe_the_chain_session(make_client):
+    c = make_client()
+    doc = c.get("/openapi.json").json()
+    schemas = doc["components"]["schemas"]
+    assert set(schemas["ChainSession"]["required"]) == {
+        "game_id", "username", "difficulty", "current_round", "total_score", "used_words", "last_letter",
+        "cascade_streak", "game_status"}
+    assert schemas["ChainSession"]["properties"]["game_status"]["enum"] == ["active", "completed", "forfeit"]
+    assert schemas["GameResponse"]["properties"]["session"] == {"$ref": "#/components/schemas/ChainSession"}
+    for path, method in [("/game/start", "post"), ("/game/{game_id}/turn", "post"), ("/game/{game_id}/state", "get"),
+                         ("/game/{game_id}/quit", "post")]:
+        replies = doc["paths"][path][method]["responses"]
+        ok = replies.get("200") or replies["201"]
+        assert ok["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/GameResponse"}
+
+
+def test_every_game_route_returns_the_same_chain_session(make_client):
+    c = make_client()
+    s = start(c)
+    fields = set(s)
+    s = play_valid(c, s)["session"]
+    assert set(s) == fields
+    assert c.get(f"/game/{s['game_id']}/state").json()["session"] == s
+    assert set(c.post(f"/game/{s['game_id']}/quit").json()["session"]) == fields

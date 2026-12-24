@@ -3,7 +3,7 @@
 Run everything with:
 
 ```bash
-cd backend && pytest -q        # 88 tests, about 15 seconds, no network or API key needed
+cd backend && pytest -q        # 120 tests, about 20 seconds, no network or API key needed
 ```
 
 Game tests use a scripted AI brain so results are deterministic. Claude tests use a fake HTTP transport, so they
@@ -30,7 +30,31 @@ check the real SDK request without calling the API.
 | 200 Hard-mode AI words | None ends in S |
 | Hard mode AI word ELEPHANTS | Rejected; ELEPHANT accepted |
 | Creativity offline (ZEPHYR, REMARKABLE vs TABLE, ENTERTAINMENT) | Decided by rarity only, never length |
-| Offensive words | Never offered by the AI picker |
+| INTERNET, EMAIL, WIFI, FAVOURITE | Accepted |
+| Names such as LONDON | Rejected |
+| Offensive or sexual words | Never played by the AI; lookalikes such as ANALYSIS still can be |
+
+## The opponent's reasoning (`tests/test_strategy.py`)
+
+| Case | Expected |
+| --- | --- |
+| PLANES, PLENTY, PLANET on each difficulty | Easy leaves S (most answers), Medium and Hard leave Y (fewest) |
+| Hard has a common and an uncommon word that leave the same letter | Plays the uncommon one; a common word only wins with a harder letter |
+| Player was already given Y three times | Switches letter and says so |
+| 2 creative words in a row | Medium and Hard try to stop the streak; Easy does not |
+| Only one idea, or all ideas end in the same letter | The reason says so |
+| Start a game | Ideas and reason are saved with the AI's word |
+
+## Trained opponent (`tests/test_opponent.py`)
+
+| Case | Expected |
+| --- | --- |
+| 270 words made per difficulty | Over 70% playable first time and different from each other |
+| About 100 words in a row per difficulty, every starting letter except X | All follow the difficulty rules, none repeated |
+| Misspelling, then a Hard word ending in S | Both rejected and retried |
+| Model always misspells, or its file is missing | The dictionary picker steps in |
+| No API key | The trained models play |
+| Training on two words | It learns to spell both |
 
 ## Trained judge (`tests/test_judge.py`)
 
@@ -69,6 +93,10 @@ check the real SDK request without calling the API.
 | Quit | Status `forfeit`; stats count the game, no win, streak 0 |
 | Server restart (new app on the same DB) | Stats and an in-progress game are still there |
 | Second move or quit sent while a turn is being processed | Refused with 409; the round counts once |
+| Same word sent again after a lost reply, mid-game or on the last word | Same result returned; nothing counts twice |
+| Different word for a round already played | Refused with 409; the game is unharmed |
+| Unfinished game | Offered to that player until it ends |
+| API docs | Every game route returns the same `ChainSession`, with all 9 required fields listed |
 | Average score over 120 games | Equals the true average, no rounding drift |
 | Leaderboard | Ordered by best score, ranked from 1 |
 | Errors | 404 unknown game or player; 422 bad difficulty or empty username |
@@ -82,6 +110,18 @@ check the real SDK request without calling the API.
 | Hard mode retry | First answer ending in S is rejected and the reason is sent back; second answer accepted |
 
 ## Manual and UI checks
+
+Checked in a real browser at 1280 × 800:
+
+| Case | Expected |
+| --- | --- |
+| Quit | Asks first; Escape or "Keep playing" returns to the game |
+| Refresh, or start with the same name in another browser | Asks whether to continue the unfinished game |
+| Server stopped, word sent, server started again | A notice shows, then the word is played by itself |
+| Reply lost after the server scored the word | Counted once, the game goes on |
+| Game ended in another window | Shows the result and "Play again" |
+| Game continued in another window | Shows where it stands now |
+| Look up another player in My stats | You still play under your own name |
 
 `screenshots/` was produced by a headless browser script playing real games against the running app:
 

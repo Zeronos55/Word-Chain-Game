@@ -20,6 +20,7 @@ export interface TurnEntry {
   creative?: boolean
   reason?: string
   score?: ScoreBreakdown
+  thinking?: { considered: { word: string; answers: number }[]; reason: string }
 }
 
 export interface ChainSession {

@@ -4,7 +4,7 @@ import json
 import anthropic
 import httpx2 as httpx
 
-from app.brain import ClaudeBrain, choose_ai_word
+from app.brain import ClaudeBrain, find_words
 
 
 def fake_client(replies, seen):
@@ -46,7 +46,7 @@ def test_judge_gets_word_frequency_as_evidence():
 def test_hard_mode_rejects_s_then_accepts():
     seen = []
     brain = ClaudeBrain(fake_client(['{"word": "Elephants"}', '{"word": "elephant"}'], seen))
-    word, attempts = choose_ai_word(brain, "hard", "e", [])
-    assert word == "elephant" and attempts == 2
+    found, attempts = find_words(brain, "hard", "e", [])
+    assert found == ["elephant"] and attempts == 2
     retry_prompt = seen[1][1]["messages"][0]["content"]
     assert "ends in S" in retry_prompt

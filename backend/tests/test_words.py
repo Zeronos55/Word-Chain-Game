@@ -53,3 +53,13 @@ def test_ai_never_plays_blocked_words():
     for d in ("easy", "medium", "hard"):
         for pool in words._candidates(d).values():
             assert not any(words.is_blocked(w) for w in pool)
+
+
+def test_modern_and_british_words_are_playable():
+    for w in ["internet", "email", "online", "website", "app", "wifi", "selfie", "favourite", "neighbourhood"]:
+        assert words.check_player_word(w, w[0], []) is None
+
+
+def test_names_and_comments_are_not_words():
+    assert not any(words.is_word(w) for w in ["london", "google"])
+    assert all(words.WORD_RE.match(w) for w in words.dictionary())

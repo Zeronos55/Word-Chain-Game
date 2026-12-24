@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, ApiError } from './api'
+import { api, ApiError, untilAnswered, wait } from './api'
+import Dialog from './Dialog'
 import type { ChainSession, Difficulty, TurnEntry } from './types'
 
 const LEVELS: { id: Difficulty; label: string; hint: string }[] = [
@@ -21,17 +22,21 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
   const [pending, setPending] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lost, setLost] = useState(false)
+  const [quitting, setQuitting] = useState(false)
+  // A game this player left, and whether to start the new one they asked for if they drop it.
+  const [unfinished, setUnfinished] = useState<{ session: ChainSession; startNext: boolean } | null>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
-  // Resume a game in progress after a refresh.
+  // Offer to continue a game that was left unfinished.
   useEffect(() => {
-    const id = localStorage.getItem('wc-game')
-    if (!id) return
-    api
-      .state(id)
-      .then((r) => r.session.game_status === 'active' && setSession(r.session))
-      .catch(() => localStorage.removeItem('wc-game'))
+    if (!username) return
+    untilAnswered(() => api.unfinished(username), setLost)
+      .then((r) => r.session && setUnfinished({ session: r.session, startNext: false }))
+      .catch(() => {}) // Start game checks again
+    // Only when the page opens: typing a name must not look up every letter.
+    // oxlint-disable-next-line react/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -46,9 +51,10 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
     setError(null)
     setBusy(true)
     try {
-      const r = await api.start(username.trim(), difficulty)
-      setSession(r.session)
-      localStorage.setItem('wc-game', r.session.game_id)
+      const name = username.trim()
+      const left = (await api.unfinished(name)).session
+      if (left) setUnfinished({ session: left, startNext: true })
+      else setSession((await api.start(name, difficulty)).session)
     } catch (e) {
       setError((e as ApiError).message)
     } finally {
@@ -56,20 +62,67 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
     }
   }
 
+  async function dropUnfinished() {
+    const { session: left, startNext } = unfinished!
+    setUnfinished(null)
+    setError(null)
+    setBusy(true)
+    try {
+      await api.quit(left.game_id)
+    } catch (e) {
+      // 409: it has already ended, which is what we wanted.
+      if ((e as ApiError).status !== 409) {
+        setError((e as ApiError).message)
+        return
+      }
+    } finally {
+      setBusy(false)
+    }
+    if (startNext) await start()
+  }
+
+  /** Shows the game as the server has it, for when it changed somewhere else. Returns it. */
+  async function sync(gameId: string) {
+    const latest = (await untilAnswered(() => api.state(gameId), setLost)).session
+    setSession(latest)
+    return latest
+  }
+
+  function showProblem(e: unknown) {
+    const problem = e as ApiError
+    if (problem.status === 404) setSession(null) // the server no longer has this game
+    setError(problem.message)
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     if (!session || !word.trim() || busy) return
+    const { game_id: id, current_round: round } = session
     const w = word.trim()
     setPending(w)
     setWord('')
     setBusy(true)
     setError(null)
     try {
-      const r = await api.turn(session.game_id, w)
-      setSession(r.session)
+      for (;;) {
+        try {
+          setSession((await untilAnswered(() => api.turn(id, w, round), setLost)).session)
+          return
+        } catch (err) {
+          if ((err as ApiError).status !== 409) throw err
+        }
+        // The game ended or moved on in another tab, or the server is still working on this word.
+        const latest = await sync(id)
+        if (latest.game_status !== 'active') return
+        if (latest.current_round !== round) {
+          setError('This game was continued in another window. This is where it stands now.')
+          return
+        }
+        await wait(1000)
+      }
     } catch (err) {
-      setError((err as ApiError).message)
       setWord(w)
+      showProblem(err)
     } finally {
       setPending(null)
       setBusy(false)
@@ -78,19 +131,35 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
 
   async function quit() {
     if (!session) return
+    const id = session.game_id
+    setQuitting(false)
+    setError(null)
+    setBusy(true)
     try {
-      const r = await api.quit(session.game_id)
-      setSession(r.session)
+      setSession((await untilAnswered(() => api.quit(id), setLost)).session)
     } catch (e) {
-      setError((e as ApiError).message)
+      try {
+        if ((e as ApiError).status !== 409) throw e
+        const latest = await sync(id) // it had already ended
+        if (latest.game_status === 'active') setError((e as ApiError).message)
+      } catch (err) {
+        showProblem(err)
+      }
+    } finally {
+      setBusy(false)
     }
   }
 
   function reset() {
-    localStorage.removeItem('wc-game')
     setSession(null)
     setError(null)
   }
+
+  const connection = lost && (
+    <p className="notice" role="status">
+      Can't reach the game server. Your game is saved, and it will carry on by itself once the server is back.
+    </p>
+  )
 
   if (!session) {
     return (
@@ -127,10 +196,29 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
           </div>
         </div>
         <ScoringHelp />
+        {connection}
         {error && <p className="error">{error}</p>}
         <button className="primary big" disabled={!username.trim() || busy} onClick={start}>
           {busy ? 'Starting…' : 'Start game'}
         </button>
+        {unfinished && (
+          <Dialog
+            title="Continue your last game?"
+            confirm="Continue"
+            cancel="Quit that game"
+            focus="confirm"
+            onConfirm={() => {
+              setUnfinished(null)
+              setSession(unfinished.session)
+            }}
+            onCancel={dropUnfinished}
+            onDismiss={() => setUnfinished(null)}
+          >
+            {unfinished.session.username}, you left your {unfinished.session.difficulty} game on round{' '}
+            {unfinished.session.current_round} of 10 with {unfinished.session.total_score} points. Quitting it counts as
+            a forfeit.
+          </Dialog>
+        )}
       </section>
     )
   }
@@ -181,7 +269,7 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
 
       <div className="chat card" aria-live="polite">
         {session.history.map((h, i) => (
-          <Bubble key={i} entry={h} />
+          <Bubble key={i} entry={h} showThinking={over} />
         ))}
         {pending && (
           <>
@@ -217,22 +305,42 @@ export default function Game({ username, setUsername, onShowStats }: Props) {
           <button className="primary" disabled={busy || !word}>
             Play
           </button>
-          <button type="button" className="ghost" onClick={quit} disabled={busy}>
+          <button type="button" className="ghost" onClick={() => setQuitting(true)} disabled={busy}>
             Quit
           </button>
         </form>
       )}
+      {connection}
       {error && <p className="error">{error}</p>}
+      {quitting && (
+        <Dialog
+          title="Quit this game?"
+          confirm="Quit game"
+          cancel="Keep playing"
+          focus="cancel"
+          onConfirm={quit}
+          onCancel={() => setQuitting(false)}
+        >
+          It counts as a forfeit and ends your win streak. Your score so far is saved.
+        </Dialog>
+      )}
     </section>
   )
 }
 
-function Bubble({ entry }: { entry: TurnEntry }) {
+function Bubble({ entry, showThinking }: { entry: TurnEntry; showThinking: boolean }) {
   if (entry.speaker === 'ai') {
     return (
       <div className="bubble ai">
         <div className="who">AI · round {entry.round}</div>
         <div className="word">{entry.word.toUpperCase()}</div>
+        {showThinking && entry.thinking && (
+          <details className="thinking">
+            <summary>Why this word?</summary>
+            <p>{entry.thinking.reason}</p>
+            <p>I considered {entry.thinking.considered.map((c) => c.word.toUpperCase()).join(', ')}.</p>
+          </details>
+        )}
       </div>
     )
   }

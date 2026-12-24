@@ -9,6 +9,7 @@ from pathlib import Path
 from wordfreq import zipf_frequency
 
 DATA = Path(__file__).parent / "data" / "words.txt"
+EXTRA = Path(__file__).parent / "data" / "extra_words.txt"  # modern and British words the main list lacks
 WORD_RE = re.compile(r"^[a-z]+$")
 
 # Word length and commonness per difficulty (Zipf scale: ~7 = "the", ~1 = very rare)
@@ -23,15 +24,20 @@ DIFFICULTY_RULES = {
 # The offline judge applies it directly; the AI judge is given it as a guide.
 CREATIVE_ZIPF = 4.3
 
-# Words the AI never plays, even if they are in the dictionary: slurs, profanity,
-# and words that read as slurs. Matched as prefixes so inflections are covered too.
+# Words the AI never plays, even if they are in the dictionary: slurs, profanity, words that read as slurs,
+# and sexual or violent words that would be awkward in a game. Matched as prefixes so inflections are covered too.
 BLOCKED_PREFIXES = (
     "nigg", "fag", "dyke", "kike", "spic", "chink", "gook", "wetback", "retard", "tranny",
     "fuck", "shit", "cunt", "bitch", "bastard", "whore", "slut", "twat", "wank", "pussy",
     "piss", "asshole", "molest", "nazi", "porn", "jizz", "rapist",
+    "sexual", "erotic", "nipple", "titt", "penis", "vagina", "genital", "testic", "scrotum", "clitor", "foreskin",
+    "orgas", "masturbat", "ejaculat", "erectil", "semen", "dildo", "fetish", "bondage", "fondl", "horny", "boob",
+    "kinki", "nude", "nudit", "hooker", "prostitut", "brothel", "pedophil", "bestial", "incest", "homoerotic",
+    "goddam", "genocid", "slave", "enslave",
 )
-# Exact words only, so cocktail, arsenal and grape stay playable.
-BLOCKED_WORDS = frozenset({"cock", "cocks", "dick", "dicks", "arse", "arses", "rape", "raped", "rapes", "raping"})
+# Exact words only, so cocktail, arsenal, analysis and condominium stay playable.
+BLOCKED_WORDS = frozenset({"cock", "cocks", "dick", "dicks", "arse", "arses", "rape", "raped", "rapes", "raping",
+                           "anal", "tits", "condom", "condoms", "orgy", "orgies", "lynching", "lynchings"})
 
 
 def is_blocked(word: str) -> bool:
@@ -53,7 +59,8 @@ NOT_ENDINGS = frozenset({
 
 @lru_cache(maxsize=1)
 def dictionary() -> frozenset[str]:
-    return frozenset(w.strip() for w in DATA.read_text().splitlines() if w.strip())
+    lines = DATA.read_text().splitlines() + EXTRA.read_text().splitlines()
+    return frozenset(w.strip() for w in lines if w.strip() and not w.startswith("#"))
 
 
 def normalise(word: str) -> str:
@@ -97,6 +104,12 @@ def strip_endings(word: str, endings=ROOT_ENDINGS) -> str:
 def per_million(zipf_score: float) -> float:
     """Zipf score as uses per million words of English."""
     return 10 ** (zipf_score - 3)
+
+
+def suits(word: str, difficulty: str) -> bool:
+    """Is the word as common, or as uncommon, as the difficulty asks for?"""
+    rules = DIFFICULTY_RULES[difficulty]
+    return rules["zipf_min"] <= zipf(word) <= rules["zipf_max"]
 
 
 def check_player_word(word: str, last_letter: str, used: list[str]) -> str | None:

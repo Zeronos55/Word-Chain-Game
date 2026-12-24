@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api, ApiError } from './api'
 import type { PlayerStats } from './types'
 
-export default function Stats({ username, setUsername }: { username: string; setUsername: (u: string) => void }) {
+export default function Stats({ username }: { username: string }) {
   const [name, setName] = useState(username)
   const [stats, setStats] = useState<PlayerStats | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -28,8 +28,7 @@ export default function Stats({ username, setUsername }: { username: string; set
         className="lookup"
         onSubmit={(e) => {
           e.preventDefault()
-          setUsername(name)
-          load(name)
+          load(name.trim())
         }}
       >
         <h2>Player stats</h2>

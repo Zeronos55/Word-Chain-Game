@@ -1,6 +1,6 @@
-"""The AI's judgement: Claude when a key is set, the trained judge plus the dictionary otherwise.
+"""The AI's judgement: two models trained for this game, or Claude when a key is set.
 
-The LLM is never trusted for rules: every word it proposes is checked in code
+Neither is trusted for rules: every word they propose is checked in code
 (app.words.check_ai_word) before it is played.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import os
 from typing import Protocol
 
 from . import judge as trained_judge
-from . import words
+from . import speller, strategy, words
 
 log = logging.getLogger(__name__)
 
@@ -26,6 +26,7 @@ STYLE = {
 
 class Brain(Protocol):
     name: str
+    ideas: int  # how many words to come up with before choosing one
 
     def judge(self, word: str) -> tuple[bool, str]: ...
 
@@ -33,21 +34,26 @@ class Brain(Protocol):
 
 
 class OfflineBrain:
-    """The trained model judges creativity; the dictionary picks the AI's words."""
+    """The game's own trained models: one makes the AI's words, the other judges creativity. No key or internet."""
 
     name = "offline"
+    ideas = 6  # its words take about a millisecond each, so it can afford to compare several
+
+    def __init__(self) -> None:
+        strategy.answers()  # counting them takes about 2 seconds, so do it before the first game
 
     def judge(self, word: str) -> tuple[bool, str]:
         return trained_judge.judge(word)
 
     def propose(self, difficulty, last_letter, used, feedback=None):
-        return words.offline_pick(difficulty, last_letter, used)
+        return speller.spell(difficulty, last_letter)
 
 
 class ClaudeBrain:
     """Uses the official Anthropic SDK. Model is configurable via ANTHROPIC_MODEL."""
 
     name = "claude"
+    ideas = 1  # each word is a paid API call
 
     def __init__(self, client=None) -> None:
         import anthropic
@@ -148,22 +154,30 @@ def _judge_root(brain: Brain, word: str) -> tuple[bool, str]:
     return words.offline_is_creative(word)
 
 
-def choose_ai_word(brain: Brain, difficulty: str, last_letter: str, used: list[str]) -> tuple[str | None, int]:
-    """Ask the brain for a word and retry until it meets every rule.
+def find_words(brain: Brain, difficulty: str, last_letter: str, used: list[str],
+               wanted: int = 1) -> tuple[list[str], int]:
+    """Ask the brain for words until `wanted` of them meet every rule, or MAX_AI_RETRIES have been rejected.
 
-    Returns (word, attempts). Falls back to the dictionary after MAX_AI_RETRIES.
+    Returns (words, attempts). If the brain finds none, the dictionary supplies one; empty means nobody can.
     """
+    found: list[str] = []
+    rejected = 0
     feedback = None
-    for attempt in range(1, MAX_AI_RETRIES + 1):
+    while len(found) < wanted and rejected < MAX_AI_RETRIES:
         try:
-            candidate = brain.propose(difficulty, last_letter, used, feedback)
+            candidate = brain.propose(difficulty, last_letter, used + found, feedback)
         except Exception as exc:
             log.warning("propose failed (%s)", exc)
             break
         if candidate is None:
             break
-        feedback = words.check_ai_word(candidate, difficulty, last_letter, used)
+        feedback = words.check_ai_word(candidate, difficulty, last_letter, used + found)
         if feedback is None:
-            return candidate, attempt
-        log.info("AI word rejected (attempt %d): %s", attempt, feedback)
-    return words.offline_pick(difficulty, last_letter, used), MAX_AI_RETRIES
+            found.append(candidate)
+        else:
+            rejected += 1
+            log.info("AI word rejected (%d so far): %s", rejected, feedback)
+    if not found:
+        backup = words.offline_pick(difficulty, last_letter, used)
+        return [backup] if backup else [], MAX_AI_RETRIES
+    return found, len(found) + rejected

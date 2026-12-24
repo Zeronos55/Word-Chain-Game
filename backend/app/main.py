@@ -7,7 +7,7 @@ import threading
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Optional
 
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,15 +15,16 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
+from . import words
 from .agent import build_graphs
 from .brain import make_brain
-from .session import ChainSession, new_session
+from .session import ChainSession, Difficulty, Outcome, TurnResult, new_session
 from .storage import Store
 
 
 class StartRequest(BaseModel):
     username: str = Field(min_length=1, max_length=32)
-    difficulty: Literal["easy", "medium", "hard"]
+    difficulty: Difficulty
 
     @field_validator("username")
     @classmethod
@@ -36,11 +37,56 @@ class StartRequest(BaseModel):
 
 class TurnRequest(BaseModel):
     word: str = Field(max_length=64)
+    round: Optional[int] = Field(None, description="The round this word is for. Send it to make a retry safe: "
+                                 "the same word for a round that was already played is not played twice.")
 
 
 class GameResponse(BaseModel):
-    session: dict
-    turn: Optional[dict] = None
+    session: ChainSession
+    turn: Optional[TurnResult] = None
+
+
+class UnfinishedGame(BaseModel):
+    session: Optional[ChainSession] = Field(description="null if the player has no unfinished game")
+
+
+class WinsByDifficulty(BaseModel):
+    easy: int
+    medium: int
+    hard: int
+
+
+class GameRecord(BaseModel):
+    game_id: str
+    difficulty: Difficulty
+    final_score: int
+    rounds_completed: int
+    outcome: Outcome
+    timestamp: str
+
+
+class PlayerStats(BaseModel):
+    username: str
+    total_games: int
+    best_score: int
+    average_score: float
+    total_wins: int
+    wins_by_difficulty: WinsByDifficulty
+    current_streak: int
+    recent_games: list[GameRecord]
+
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    username: str
+    best_score: int
+    total_games: int
+    total_wins: int
+    average_score: float
+
+
+class LeaderboardResponse(BaseModel):
+    players: list[LeaderboardEntry]
 
 
 def create_app(db_path: str | None = None, brain=None) -> FastAPI:
@@ -55,13 +101,24 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
     app.state.brain = brain
 
     def public(s: ChainSession) -> dict:
-        return {k: v for k, v in s.items() if k not in ("pending_word",)}
+        return {k: v for k, v in s.items() if k not in ("pending_word", "ai_ideas")}
 
     def get_session(game_id: str) -> ChainSession:
         s = store.load_session(game_id)
         if s is None:
             raise HTTPException(404, f"Game {game_id} not found")
         return s
+
+    def already_played(s: ChainSession, req: TurnRequest) -> bool:
+        """True if this is a repeat of a word that already counted, sent again because the reply got lost."""
+        if req.round is None:
+            return False
+        entry = next((h for h in s["history"] if h["speaker"] == "player" and h["round"] == req.round), None)
+        if entry and entry["word"] == words.normalise(req.word):
+            return True
+        if entry or (s["game_status"] == "active" and req.round != s["current_round"]):
+            raise HTTPException(409, f"This game is no longer on round {req.round}")
+        return False
 
     playing: set[str] = set()  # games with a turn or quit in progress
     playing_lock = threading.Lock()
@@ -96,6 +153,8 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
     def turn(game_id: str, req: TurnRequest):
         with one_at_a_time(game_id):
             s = get_session(game_id)
+            if already_played(s, req):
+                return {"session": public(s), "turn": s.get("last_turn")}
             if s["game_status"] != "active":
                 raise HTTPException(409, "This game is already over")
             s = turn_graph.invoke({**s, "pending_word": req.word, "last_turn": None})
@@ -118,14 +177,20 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
             store.save_session(s)
             return {"session": public(s)}
 
-    @api.get("/stats/{username}")
+    @api.get("/players/{username}/unfinished-game", response_model=UnfinishedGame)
+    def unfinished_game(username: str):
+        """Lets the app offer to continue a game the player left."""
+        s = store.unfinished_session(username)
+        return {"session": public(s) if s else None}
+
+    @api.get("/stats/{username}", response_model=PlayerStats)
     def stats(username: str):
         data = store.stats(username)
         if data is None:
             raise HTTPException(404, f"No games found for {username}")
         return data
 
-    @api.get("/leaderboard")
+    @api.get("/leaderboard", response_model=LeaderboardResponse)
     def leaderboard():
         return {"players": store.leaderboard()}
 
