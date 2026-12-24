@@ -34,8 +34,11 @@ export default function App() {
         </nav>
       </header>
       <main>
-        {view === 'play' && <Game username={username} setUsername={setUsername} onShowStats={() => setView('stats')} />}
-        {view === 'stats' && <Stats username={username} setUsername={setUsername} />}
+        {/* Hidden rather than removed, so a game carries on while the player looks at another tab. */}
+        <div hidden={view !== 'play'}>
+          <Game username={username} setUsername={setUsername} onShowStats={() => setView('stats')} />
+        </div>
+        {view === 'stats' && <Stats username={username} />}
         {view === 'leaderboard' && <Leaderboard me={username} />}
       </main>
     </div>

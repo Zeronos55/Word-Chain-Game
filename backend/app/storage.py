@@ -62,6 +62,15 @@ class Store:
             row = self.db.execute("SELECT data FROM sessions WHERE game_id=?", (game_id,)).fetchone()
         return json.loads(row["data"]) if row else None
 
+    def unfinished_session(self, username: str) -> ChainSession | None:
+        """The player's most recent game that is still active."""
+        with self._lock:
+            row = self.db.execute(
+                "SELECT data FROM sessions WHERE json_extract(data, '$.username')=? "
+                "AND json_extract(data, '$.game_status')='active' ORDER BY updated_at DESC, rowid DESC LIMIT 1",
+                (username,)).fetchone()
+        return json.loads(row["data"]) if row else None
+
     # ---- finished games ----
     def record_game(self, s: ChainSession) -> bool:
         """Write the game row and update stats in one transaction. Idempotent per game_id."""

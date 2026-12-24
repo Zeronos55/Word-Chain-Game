@@ -38,6 +38,14 @@ def test_one_idea_or_one_letter_is_not_dressed_up_as_a_choice():
     assert "All my ideas" in strategy.choose(["plenty", "pantry"], "hard", 0, [])[1]["reason"]
 
 
+def test_hard_plays_a_common_word_only_for_its_letter():
+    # INDUSTRY and SAVAGERY both leave Y, so Hard takes the uncommon one. The common word
+    # is still right when it leaves a harder letter than the others.
+    assert strategy.choose(["industry", "savagery"], "hard", 0, [])[0] == "savagery"
+    assert strategy.choose(["savagery", "industry"], "hard", 0, [])[0] == "savagery"
+    assert strategy.choose(["industry", "platypus", "elephant"], "hard", 0, [])[0] == "industry"
+
+
 def test_thinking_is_saved_with_the_ai_word(tmp_path):
     c = TestClient(create_app(str(tmp_path / "t.db"), brain=OfflineBrain()))
     s = c.post("/game/start", json={"username": "ann", "difficulty": "hard"}).json()["session"]

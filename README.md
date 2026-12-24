@@ -33,6 +33,10 @@ uvicorn app.main:app --port 8000
 
 Open http://localhost:8000, enter a name, pick a difficulty and play.
 
+The game server is the `uvicorn` command, so the game works while that window is open. If it stops or the computer goes to
+sleep mid-game, nothing is lost: start it again and the page carries on. If you close the page, it offers to continue your
+game when you come back.
+
 **Frontend hot reload while developing:** run the backend as above, then `cd frontend && npm run dev` and open
 http://localhost:5173 (Vite proxies `/api` to port 8000).
 
@@ -79,6 +83,8 @@ word's verdict, so correct several similar words to shift it.
 
 ### Environment variables
 
+All optional. Set them in the terminal before starting the backend.
+
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | unset | Turns on the Claude brain |
@@ -95,11 +101,12 @@ The same routes are also served under `/api/...` for the browser app. Interactiv
 | Method | Route | What it does |
 | --- | --- | --- |
 | POST | `/game/start` | Body `{"username", "difficulty"}`. Creates a `ChainSession`; the AI plays the opening word |
-| POST | `/game/{game_id}/turn` | Body `{"word"}`. Returns validation, score breakdown, cascade state and the AI's reply |
+| POST | `/game/{game_id}/turn` | Body `{"word"}`, plus an optional `"round"` that makes a resend safe. Returns validation, score breakdown, cascade state and the AI's reply |
 | GET | `/game/{game_id}/state` | Current `ChainSession` |
 | POST | `/game/{game_id}/quit` | Ends the game as a forfeit and saves the result |
 | GET | `/stats/{username}` | Player stats plus the last 10 games |
 | GET | `/leaderboard` | Top 10 players by best score |
+| GET | `/players/{username}/unfinished-game` | Extra: the game to offer when a player comes back, or null |
 
 ## Tests
 
@@ -107,7 +114,7 @@ The same routes are also served under `/api/...` for the browser app. Interactiv
 cd backend && pytest -q
 ```
 
-111 tests cover the trained opponent, its reasoning, the judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
+120 tests cover the trained opponent, its reasoning, the judge, scoring, word rules, all three difficulties, Hard mode's no-S rule, win/loss/forfeit, stats
 persistence across a restart and the API. See [TESTING.md](TESTING.md).
 
 ## Project layout
@@ -128,6 +135,7 @@ backend/
   app/storage.py    SQLite: games, player_stats, sessions
   app/main.py       FastAPI routes
   app/data/words.txt  ENABLE word list (public domain)
+  app/data/extra_words.txt  modern and British words ENABLE lacks, from SCOWL (licence inside)
 frontend/           React + Vite app
 screenshots/        one full game per difficulty, a loss, stats, leaderboard
 DESIGN_DECISIONS.md, TESTING.md

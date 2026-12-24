@@ -1,7 +1,7 @@
 """Round scoring, applied in the exact order of the brief (section 2)."""
 from __future__ import annotations
 
-from typing import TypedDict
+from typing_extensions import TypedDict
 
 BASE_SCORE = 10
 CREATIVITY_BONUS = 5

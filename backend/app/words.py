@@ -9,6 +9,7 @@ from pathlib import Path
 from wordfreq import zipf_frequency
 
 DATA = Path(__file__).parent / "data" / "words.txt"
+EXTRA = Path(__file__).parent / "data" / "extra_words.txt"  # modern and British words the main list lacks
 WORD_RE = re.compile(r"^[a-z]+$")
 
 # Word length and commonness per difficulty (Zipf scale: ~7 = "the", ~1 = very rare)
@@ -58,7 +59,8 @@ NOT_ENDINGS = frozenset({
 
 @lru_cache(maxsize=1)
 def dictionary() -> frozenset[str]:
-    return frozenset(w.strip() for w in DATA.read_text().splitlines() if w.strip())
+    lines = DATA.read_text().splitlines() + EXTRA.read_text().splitlines()
+    return frozenset(w.strip() for w in lines if w.strip() and not w.startswith("#"))
 
 
 def normalise(word: str) -> str:
@@ -102,6 +104,12 @@ def strip_endings(word: str, endings=ROOT_ENDINGS) -> str:
 def per_million(zipf_score: float) -> float:
     """Zipf score as uses per million words of English."""
     return 10 ** (zipf_score - 3)
+
+
+def suits(word: str, difficulty: str) -> bool:
+    """Is the word as common, or as uncommon, as the difficulty asks for?"""
+    rules = DIFFICULTY_RULES[difficulty]
+    return rules["zipf_min"] <= zipf(word) <= rules["zipf_max"]
 
 
 def check_player_word(word: str, last_letter: str, used: list[str]) -> str | None:

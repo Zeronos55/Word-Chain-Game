@@ -7,6 +7,8 @@ how many familiar words could they answer with? Then it picks one to suit the di
 - Medium pushes a little.
 - Hard looks for the letters with the fewest answers.
 - Medium and Hard also try to stop a creative streak before it earns, or keeps earning, the x2.
+- Between words that leave the same letter, it plays one as common (or uncommon) as the difficulty asks for. So Hard
+  only plays a common word when that word leaves the player a harder letter.
 """
 from __future__ import annotations
 
@@ -60,13 +62,13 @@ def choose(ideas: list[str], level: str, streak: int, given: list[str]) -> tuple
             v += difficulty_of(letter, creative_only=True)
         return v - REPEAT_COST * given.count(letter) * count_repeats
 
-    best = max(ideas, key=value)
+    best = max(ideas, key=lambda w: (value(w), words.suits(w, level)))
     first_choice = max(ideas, key=lambda w: value(w, count_repeats=False))
     letter, total = best[-1].upper(), answers()[best[-1]][0]
     if len(ideas) == 1:
         reason = "It was the only word I came up with."
     elif len({w[-1] for w in ideas}) == 1:
-        reason = f"All my ideas ended in {letter}, so I played the first."
+        reason = f"All my ideas ended in {letter}, so any of them would do."
     elif first_choice[-1] != best[-1]:
         reason = f"I had already given you {first_choice[-1].upper()}, so I chose {letter} for a change."
     elif breaking:
