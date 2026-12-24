@@ -40,5 +40,4 @@ export const api = {
   quit: (gameId: string) => call<GameResponse>(`/game/${gameId}/quit`, { method: 'POST' }),
   stats: (username: string) => call<PlayerStats>(`/stats/${encodeURIComponent(username)}`),
   leaderboard: () => call<{ players: LeaderRow[] }>('/leaderboard'),
-  health: () => call<{ ok: boolean; brain: string }>('/health'),
 }
