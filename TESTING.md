@@ -133,3 +133,16 @@ Checked in a real browser at 1280 × 800:
 | `game-loss-invalid-word.png` | Invalid word ends the game with the reason |
 | `stats.png` | Player stats, wins by difficulty, recent games |
 | `leaderboard.png` | Top players by best score |
+
+## Start file (`start-game.bat`, checked by hand)
+
+Checked on Windows with Python 3.10, 3.13 and 3.14:
+
+| Case | Expected |
+| --- | --- |
+| First start, folder name with spaces, brackets and `&` | Installs, then the game answers and a move works |
+| Second start | No setup, game opens |
+| Started twice | Second one opens the running game instead of starting another |
+| Port 8000 used by another program | Uses 8001 |
+| `.venv` made with a Python that was since removed | Rebuilt, game opens |
+| Opened inside the ZIP, no Python, or folder nested too deep | Says what is wrong and what to do |
