@@ -1,0 +1,42 @@
+name: tmp start timing
+on:
+  push:
+    branches: [claude/project-thread-x4mtyf]
+jobs:
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.14"]
+        drive: ["C:", "D:"]
+    steps:
+      - uses: actions/setup-python@v6
+        with: { python-version: "${{ matrix.python }}" }
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: |
+          $g = "${{ matrix.drive }}\game"; Copy-Item -Recurse . $g; cd $g\backend
+          function T($n, $b) { $t = Get-Date; & $b; "{0,-34} {1,7:n1}s" -f $n, ((Get-Date)-$t).TotalSeconds }
+          "defender: " + (Get-MpComputerStatus).RealTimeProtectionEnabled
+          T venv { python -m venv .venv }
+          T pip { .venv\Scripts\python -m pip install -q --no-compile -r requirements.txt }
+          T "import 1" { .venv\Scripts\python -c "import app.main" }
+          T "import 2" { .venv\Scripts\python -X importtime -c "import app.main" 2> $env:TEMP\i2.txt }
+          T "import 3" { .venv\Scripts\python -c "import app.main" }
+          $script = {
+            param($port)
+            $p = Start-Process ..\backend\.venv\Scripts\python.exe -ArgumentList '-m','uvicorn','app.main:app','--port',$port -PassThru -WindowStyle Hidden
+            $t = Get-Date
+            while (((Get-Date)-$t).TotalSeconds -lt 150) { try { Invoke-RestMethod "http://127.0.0.1:$port/health" -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep -Milliseconds 300 } }
+            taskkill /T /F /PID $p.Id | Out-Null }
+          T "server start a" { & $script 8000 }
+          T "server start b" { & $script 8000 }
+          $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Any, 8000); $l.Start()
+          T "server start, 8000 taken" { & $script 8001 }
+          T "server start, 8000 taken" { & $script 8001 }
+          $l.Stop()
+          "slowest self times, import 2"
+          Get-Content $env:TEMP\i2.txt | ? { $_ -match 'import time:\s+(\d+)' } | sort { [int]([regex]::Match($_,'\d+').Value) } -Descending | select -First 6
+          exit 0
