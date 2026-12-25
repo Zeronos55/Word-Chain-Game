@@ -1,6 +1,7 @@
 """FastAPI server for the word chain game."""
 from __future__ import annotations
 
+import mimetypes
 import os
 import re
 import threading
@@ -202,6 +203,8 @@ def create_app(db_path: str | None = None, brain=None) -> FastAPI:
     # Serve the built frontend if present, so one process runs the whole demo.
     dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if dist.exists():
+        # Some Windows PCs have .js registered as plain text, and browsers refuse to run that.
+        mimetypes.add_type("text/javascript", ".js")
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
         @app.get("/", include_in_schema=False)
