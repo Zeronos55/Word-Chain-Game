@@ -21,7 +21,7 @@ VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 INSTALLED = VENV / "installed.txt"  # which requirements.txt the last finished setup used
 PORTS = range(8000, 8010)
 LONGEST_WINDOWS_FOLDER = 90  # characters; the longest installed file adds about 165 more
-START_TIMEOUT = 120  # seconds; the first start is slow while antivirus scans the new files
+START_TIMEOUT = 300  # seconds; the first start is slow while antivirus scans the new files
 
 # Talk to this computer directly, even if a proxy is configured.
 local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
