@@ -13,32 +13,35 @@ game. Creative (uncommon) words earn bonuses, and three in a row trigger a ×2 c
 
 ## Run it locally
 
-You need Python 3.10+ and Node 18+.
+You need [Python 3.10+](https://www.python.org/downloads/). Node.js is not needed to play: the built page comes with the repo.
+
+1. Download the project (**Code > Download ZIP**), then right-click the ZIP and choose **Extract All**.
+2. In the extracted folder, double-click **`start-game.bat`**. If Windows shows "Windows protected your PC", choose
+   **More info > Run anyway**; it says that about downloaded scripts it doesn't know.
+
+The first start sets the game up, which needs internet and takes a few minutes. Then the game opens in your browser. Later
+starts skip the setup. Keep the window open while you play and close it to stop the game.
+
+On a Mac or Linux, run `python3 start_game.py` in the project folder instead; it does the same.
+
+### Start it by hand
 
 ```bash
-# 1. Backend
 cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-
-# 2. Frontend (build once; the backend serves it)
-cd ../frontend
-npm install
-npm run build
-
-# 3. Start everything on http://localhost:8000
-cd ../backend
 uvicorn app.main:app --port 8000
 ```
 
 Open http://localhost:8000, enter a name, pick a difficulty and play.
 
-The game server is the `uvicorn` command, so the game works while that window is open. If it stops or the computer goes to
+The game works while the window that started it is open. If it stops or the computer goes to
 sleep mid-game, nothing is lost: start it again and the page carries on. If you close the page, it offers to continue your
 game when you come back.
 
-**Frontend hot reload while developing:** run the backend as above, then `cd frontend && npm run dev` and open
-http://localhost:5173 (Vite proxies `/api` to port 8000).
+**Changing the frontend** needs Node.js. Run the backend as above, then `cd frontend && npm install && npm run dev` and open
+http://localhost:5173 (Vite proxies `/api` to port 8000). When done, run `npm run build` and commit `frontend/dist` too,
+because that is the page players get.
 
 ### Using Claude as the AI
 
@@ -120,6 +123,8 @@ persistence across a restart and the API. See [TESTING.md](TESTING.md).
 ## Project layout
 
 ```
+start-game.bat      double-click to play on Windows; runs start_game.py
+start_game.py       first-time setup, then starts the game and opens the browser
 backend/
   app/session.py    ChainSession TypedDict (the agent state)
   app/agent.py      LangGraph graphs: start and turn
@@ -136,7 +141,7 @@ backend/
   app/main.py       FastAPI routes
   app/data/words.txt  ENABLE word list (public domain)
   app/data/extra_words.txt  modern and British words ENABLE lacks, from SCOWL (licence inside)
-frontend/           React + Vite app
+frontend/           React + Vite app; dist/ is the built page
 screenshots/        one full game per difficulty, a loss, stats, leaderboard
 DESIGN_DECISIONS.md, TESTING.md
 ```

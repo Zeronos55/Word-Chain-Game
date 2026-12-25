@@ -18,7 +18,7 @@ jobs:
       - name: Unpack like a ZIP download, in a folder with awkward characters
         shell: bash
         run: |
-          cd src && git archive --prefix="Word Chain (1) & co/" -o ../g.zip HEAD && cd .. && unzip -q g.zip -d dl
+          cd src && git archive --prefix="Word Chain (1) & co/" -o ../g.zip HEAD && cd .. && mkdir dl && /c/Windows/System32/tar.exe -xf g.zip -C dl
           file "dl/Word Chain (1) & co/start-game.bat"
           # PATH without Node, to show that it is not needed
       - name: Run
