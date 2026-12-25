@@ -20,6 +20,7 @@ VENV = BACKEND / ".venv"
 VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 INSTALLED = VENV / "installed.txt"  # which requirements.txt the last finished setup used
 PORTS = range(8000, 8010)
+LONGEST_WINDOWS_FOLDER = 90  # characters; the longest installed file adds about 165 more
 START_TIMEOUT = 120  # seconds; the first start is slow while antivirus scans the new files
 
 # Talk to this computer directly, even if a proxy is configured.
@@ -48,10 +49,15 @@ def set_up() -> None:
     print("Setting up the game. This happens once, needs internet and takes a few minutes.\n", flush=True)
     if not works and subprocess.run([sys.executable, "-m", "venv", "--clear", VENV]).returncode:
         raise StartError(f"Could not create {VENV}.\nClose any other game window, delete that folder and try again.")
-    pip = [VENV_PYTHON, "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", "-r", REQUIREMENTS]
+    # --no-compile: compiled files have much longer names, which can pass Windows' 260 character limit on paths.
+    pip = [VENV_PYTHON, "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", "--no-compile",
+           "-r", REQUIREMENTS]
     if subprocess.run(pip).returncode:
-        raise StartError("Could not install what the game needs. The reason is in the lines above.\n"
-                         "Check your internet connection, then start the game again.")
+        advice = "Check your internet connection, then start the game again."
+        if os.name == "nt" and len(str(ROOT)) > LONGEST_WINDOWS_FOLDER:
+            advice = (f"The game's folder is probably nested too deep for Windows:\n  {ROOT}\n"
+                      "Move it somewhere shorter, such as your Desktop, then start the game again.")
+        raise StartError(f"Could not install what the game needs. The reason is in the lines above.\n{advice}")
     INSTALLED.write_text(wanted)
     print("\nSetup finished.\n")
 

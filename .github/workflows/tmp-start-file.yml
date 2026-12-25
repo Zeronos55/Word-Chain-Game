@@ -6,6 +6,8 @@ jobs:
   win:
     runs-on: windows-latest
     timeout-minutes: 12
+    env:
+      PY_PYTHON3: ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +37,9 @@ jobs:
             Get-Content $log; throw "not up on $port" }
           function Stop-Game($p) { taskkill /T /F /PID $p.Id | Out-Null; Start-Sleep 2 }
           reg add "HKCR\.js" /v "Content Type" /d "text/plain" /f | Out-Null
+          reg add "HKLM\SYSTEM\CurrentControlSet\Control\FileSystem" /v LongPathsEnabled /t REG_DWORD /d 0 /f | Out-Null
+          $src = $g; $g = "$pwd\" + ("x" * (89 - "$pwd\".Length)); Copy-Item -Recurse $src $g; "folder length $($g.Length)"
+          $n = "$pwd\" + ("n" * 60) + "\" + ("m" * 40); mkdir (Split-Path $n) | Out-Null; Copy-Item -Recurse $src $n
           "py -3 is:"; py -3 -V
           "--- 1 first run"
           $p = Launch a.log; WaitUp 8000 400 $p a.log
@@ -53,6 +58,10 @@ jobs:
           $cfg = "$g\backend\.venv\pyvenv.cfg"; (Get-Content $cfg) -replace '^(home|executable|base-executable) = .*','$1 = C:\Python315-gone' | Set-Content $cfg
           & "$g\backend\.venv\Scripts\python.exe" -V; "broken venv exit $LASTEXITCODE"
           $p = Launch d.log; WaitUp 8000 400 $p d.log; Stop-Game $p; Get-Content d.log -Tail 6
+          "--- 4b folder too deep, length $($n.Length)"
+          $p = Launch e.log; $p.WaitForExit(1) | Out-Null
+          Stop-Game $p
+          $g0 = $g; $g = $n; $p = Launch e.log; $p.WaitForExit(150000); Get-Content e.log -Tail 14; $g = $g0
           "--- 5 alone, as when opened inside a ZIP"
           mkdir alone | Out-Null; copy "$g\start-game.bat" alone; cmd /d /c "alone\start-game.bat < nul"; "exit $LASTEXITCODE"
           "--- 6 no Python"
