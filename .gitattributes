@@ -1,0 +1,5 @@
+# Windows needs CRLF line endings to run batch files, also in the ZIP download.
+*.bat text eol=crlf
+
+# Built by `npm run build`; keep it byte for byte and out of diffs.
+frontend/dist/** -text linguist-generated

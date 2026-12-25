@@ -5,5 +5,4 @@ __pycache__/
 venv/
 *.db
 node_modules/
-frontend/dist/
 .env
